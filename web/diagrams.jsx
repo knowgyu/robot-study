@@ -88,7 +88,7 @@ function projection(w, h, view, yaw) {
   return {scale, center, point, c, s};
 }
 
-export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget}) {
+export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget, sweepStart}) {
   const canvas = useCanvas((ctx, w, h) => {
     const {scale, center, point, c, s} = projection(w, h, view, q[0]);
     const weight = Math.max(1, Math.min(1.75, h / 490));
@@ -145,6 +145,18 @@ export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget
     }
     line(ctx, base, joint, armA, 16*weight);
     line(ctx, joint, end, armB, 13*weight);
+    if (top && sweepStart && sweepStart[0] !== q[0]) {
+      const start = point(forward(sweepStart).points[2]);
+      const radius = Math.hypot(start[0] - base[0], start[1] - base[1]);
+      const startAngle = Math.atan2(start[1] - base[1], start[0] - base[0]);
+      const turn = (q[0] - sweepStart[0]) * radians;
+      ctx.beginPath();
+      ctx.strokeStyle = tip;
+      ctx.lineWidth = 2.5;
+      ctx.arc(...base, radius, startAngle, startAngle - turn, turn > 0);
+      ctx.stroke();
+      circle(ctx, start, 5 * weight, jointFill, ink, 1.5);
+    }
     if (lesson === 'fk' && side) {
       if (step !== 1) angle(ctx, base, 0, q[1], 'q₂', armA);
       if (step !== 0) {

@@ -2,6 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {forward, inverse} from './kinematics.js';
 
+test('turning the base sweeps a level arc, including poses that reach behind the shoulder', () => {
+  for (const [shoulder, elbow] of [[30, 90], [0, 0], [-120, 0], [90, 0]]) {
+    const [startX, , startZ] = forward([0, shoulder, elbow]).points[2];
+    for (const yaw of [-180, -90, 0, 30, 45, 90, 180]) {
+      const [x, y, z] = forward([yaw, shoulder, elbow]).points[2];
+      assert.equal(z, startZ);
+      assert.ok(Math.abs(Math.hypot(x, y) - Math.abs(startX)) < 1e-12);
+      if (yaw === 90) {
+        assert.ok(Math.abs(x) < 1e-12);
+        assert.ok(Math.abs(y - startX) < 1e-12);
+      }
+    }
+  }
+});
+
 test('both elbow positions reach the lesson target', () => {
   const goal = {r: 0.32, z: 0.72};
   const {solutions} = inverse(goal);

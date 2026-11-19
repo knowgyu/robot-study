@@ -140,6 +140,47 @@ function buildScene(host) {
   const tcp = mesh(new THREE.SphereGeometry(.012,18,12),endpoint,scene);
   tcp.castShadow=false;
 
+  const sweep = new THREE.Group();
+  sweep.visible=false;
+  scene.add(sweep);
+  const sweepMaterial = new THREE.MeshBasicMaterial({color:0x56ba9d});
+  track.add(sweepMaterial);
+  const sweepThickness = .0055;
+  const sweepArc = mesh(new THREE.TorusGeometry(1,sweepThickness,8,40),sweepMaterial,sweep);
+  const sweepOrigin = mesh(new THREE.TorusGeometry(.015,.0028,8,24),sweepMaterial,sweep);
+  for(const part of [sweepArc,sweepOrigin]) {
+    part.castShadow=false;
+    part.receiveShadow=false;
+  }
+  const sweepPositions=sweepArc.geometry.getAttribute('position');
+  sweepPositions.setUsage(THREE.DynamicDrawUsage);
+  // The torus UVs give each vertex's progress along the arc and around the tube.
+  const sweepCoordinates=sweepArc.geometry.getAttribute('uv');
+
+  function updateSweep(start,q,yaw) {
+    sweep.visible=Boolean(start && start[0]!==q[0] && start[1]===q[1] && start[2]===q[2]);
+    if(!sweep.visible)return;
+
+    const {r,z,points}=forward(start);
+    const radius=Math.abs(r);
+    sweep.visible=radius>1e-9;
+    if(!sweep.visible)return;
+    sweep.position.z=z;
+    sweepOrigin.position.set(points[2][0],points[2][1],0);
+    const thickness=Math.min(sweepThickness,radius/2);
+    const startYaw=start[0]*radians;
+    const firstAngle=Math.min(startYaw,yaw)+(r<0 ? Math.PI : 0);
+    const span=Math.abs(yaw-startYaw);
+    for(let i=0;i<sweepPositions.count;i++) {
+      const angle=firstAngle+span*sweepCoordinates.getX(i);
+      const section=2*Math.PI*sweepCoordinates.getY(i);
+      const distance=radius+thickness*Math.cos(section);
+      sweepPositions.setXYZ(i,distance*Math.cos(angle),distance*Math.sin(angle),thickness*Math.sin(section));
+    }
+    sweepPositions.needsUpdate=true;
+    sweepArc.geometry.computeBoundingSphere();
+  }
+
   const target = new THREE.Group();
   scene.add(target);
   const ring = mesh(new THREE.TorusGeometry(.028,.0035,10,48),endpoint,target);
@@ -220,7 +261,7 @@ function buildScene(host) {
 
   return {
     home,
-    update({q,alternative,target:goal,lesson,step}) {
+    update({q,alternative,target:goal,lesson,step,sweepStart}) {
       const [a,b,c]=forward(q).points.map(v=>new THREE.Vector3(...v));
       const [yaw,lift,bend]=q.map(angle=>angle*radians);
       tower.rotation.z=yaw;
@@ -231,6 +272,7 @@ function buildScene(host) {
       placeLink(upperLink,a,yaw,lift);
       placeLink(lowerLink,b,yaw,lift+bend);
       tcp.position.copy(c);
+      updateSweep(sweepStart,q,yaw);
       target.visible=Boolean(goal);
       if(goal)target.position.set(goal.r,-.008,goal.z);
       workPlane.visible=lesson==='ik';
@@ -309,8 +351,8 @@ export function RobotScene(props) {
     if(point)props.onTarget(point);
   }
   if(failed)return <>
-    <p className="scene-fallback" role="status">이 브라우저에서는 3D를 그릴 수 없어 옆면을 표시합니다.</p>
-    <ArmDiagram {...props} view="side" />
+    <p className="scene-fallback" role="status">3D를 불러올 수 없어 {props.sweepStart ? '위에서 본 모습' : '옆면'}을 표시합니다.</p>
+    <ArmDiagram {...props} view={props.sweepStart ? 'top' : 'side'} />
   </>;
   return <div className="scene3d">
     <div ref={host} className="arm-canvas orbit-canvas" role="img" aria-label="회전 가능한 3D 로봇팔"

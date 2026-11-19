@@ -1,0 +1,150 @@
+.turn-page { padding-block-start: clamp(28px, 5vh, 64px); }
+.turn-lesson {
+  --turn-accent: #94e9cc;
+  display: grid;
+  grid-template-columns: minmax(290px, .84fr) minmax(0, 1.46fr);
+  grid-template-rows: max-content 1fr auto;
+  grid-template-areas: "prompt stage" "observation stage" "notes notes";
+  gap: 26px clamp(24px, 4.2vw, 78px);
+  align-items: start;
+}
+.turn-prompt { grid-area: prompt; min-width: 0; }
+.turn-progress {
+  display: flex; justify-content: space-between; align-items: center;
+  padding-bottom: 9px; border-bottom: 1px solid var(--border);
+  color: var(--muted); font-size: .82rem; font-weight: 650;
+}
+.turn-progress span:last-child { font: .85rem var(--code-font); }
+.turn-prompt h1 {
+  margin: 24px 0 15px; font-size: clamp(2rem, 2.75vw, 3rem); line-height: 1.24;
+  letter-spacing: -.04em; font-weight: 750; word-break: keep-all;
+}
+.turn-intro, .turn-feedback p { color: var(--muted); line-height: 1.6; word-break: keep-all; }
+.turn-intro { font: 1.06rem/1.6 var(--body-font); }
+.prediction { padding: 0; margin: 25px 0 15px; border: 0; min-width: 0; }
+.prediction legend { margin-bottom: 8px; padding: 0; font-size: .92rem; font-weight: 700; }
+.prediction-options { display: flex; gap: 7px; flex-wrap: wrap; }
+.prediction-options label { position: relative; cursor: pointer; }
+.prediction-options input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+}
+.prediction-options span {
+  display: flex; align-items: center; gap: 7px; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--muted); font-size: .9rem; line-height: 1.5;
+}
+.prediction-options span::before {
+  content: ""; width: 12px; height: 12px; box-sizing: border-box;
+  border-radius: 50%; border: 1px solid currentColor;
+}
+.prediction-options label:hover span { border-color: var(--muted); }
+.prediction-options input:checked + span { color: var(--turn-accent); border-color: var(--turn-accent); background: #1c342f; }
+.prediction-options input:checked + span::before { border-width: 4px; }
+.prediction-options input:focus-visible + span, .turn-play:focus-visible {
+  outline: 2px solid var(--blue); outline-offset: 3px;
+}
+.turn-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.turn-play {
+  display: inline-flex; justify-content: center; align-items: center; gap: 9px; min-height: 44px;
+  padding: 9px 18px; border-radius: 8px; border: 0; cursor: pointer;
+  font: 700 1rem/1.45 var(--body-font); color: #102522; background: var(--turn-accent);
+}
+.turn-play:hover { background: #b8f3de; }
+.turn-play svg { fill: currentColor; }
+.turn-observation { grid-area: observation; align-self: start; }
+.turn-coordinates h2, .turn-stage .bench-head h2 {
+  margin: 0; font-size: 1.04rem; line-height: 1.4; font-weight: 720;
+}
+.turn-coordinates h2 { display: flex; align-items: baseline; justify-content: space-between; }
+.turn-coordinates small { font-size: .8rem; font-weight: 500; color: var(--muted); }
+.turn-coordinates table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
+.turn-coordinates th, .turn-coordinates td {
+  border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: right;
+}
+.turn-coordinates th:first-child { width: 27%; text-align: left; }
+.turn-coordinates thead { color: var(--muted); }
+.turn-coordinates thead th { font-weight: 500; font-size: .82rem; }
+.turn-coordinates tbody th { font-size: .9rem; font-weight: 600; }
+.turn-coordinates tbody i { font: 600 1rem var(--code-font); }
+.turn-coordinates td { font: 1.05rem/1.4 var(--code-font); font-variant-numeric: tabular-nums; }
+.turn-coordinates td:first-of-type { color: var(--muted); }
+.turn-coordinates .height-result { color: var(--turn-accent); background: #1a312f; }
+.height-result td:first-of-type { color: inherit; }
+.turn-feedback:not(:empty) { margin-top: 14px; }
+.turn-feedback strong { font-size: 1rem; color: var(--turn-accent); }
+.turn-feedback p { margin-top: 4px; max-width: 43ch; font-size: 1rem; }
+.turn-stage { grid-area: stage; }
+.turn-stage .bench-head { min-height: 50px; }
+.turn-visual { position: relative; }
+.turn-visual .arm-canvas { height: clamp(300px, 43vh, 510px); }
+.top-trace {
+  position: absolute; top: 14px; right: 14px; width: clamp(106px, 22%, 152px);
+  margin: 0; padding: 10px 11px 8px; border: 1px solid #455668; border-radius: 9px;
+  background: #15202def; pointer-events: none; color: var(--muted);
+}
+.top-trace figcaption { color: var(--ink); font-size: .8rem; font-weight: 650; }
+.top-trace svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
+.top-trace svg text { fill: var(--muted); font: 12px var(--code-font); }
+.trace-axis { stroke: #647689; stroke-width: 1; fill: none; }
+.trace-origin { fill: #8494a5; }
+.trace-radius { stroke: #90a4b5; stroke-dasharray: 3 3; }
+.trace-path { fill: none; stroke: var(--turn-accent); stroke-width: 2.3; }
+.trace-start { stroke: var(--ink); stroke-width: 1.7; fill: #15202d; }
+.trace-tip { fill: var(--turn-accent); }
+.trace-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; font-size: .73rem; }
+.trace-key span { display: inline-flex; align-items: center; gap: 4px; }
+.trace-key span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--ink); }
+.trace-key span:last-child::before { background: var(--turn-accent); border-color: var(--turn-accent); }
+.turn-instruments { padding: 12px 20px 9px; border-top: 1px solid var(--border); }
+.turn-instruments .angle-field { gap: 16px; }
+.turn-joints { padding-top: 8px; }
+.turn-joints summary, .turn-details summary { padding: 8px 0; }
+.turn-joint-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 5px 0 9px; }
+.turn-notes { grid-area: notes; border-top: 1px solid var(--border); }
+.turn-details { border-bottom: 1px solid var(--border); padding: 3px 0; }
+.turn-details summary { width: 100%; color: var(--muted); }
+.turn-details summary:hover, .turn-details[open] summary { color: var(--blue); }
+.turn-derivation { max-width: 69ch; padding: 8px 0 18px; }
+.turn-derivation h3 { margin: 0 0 5px; font-size: 1rem; font-weight: 700; }
+.turn-derivation p + h3 { margin-top: 18px; }
+.turn-derivation p { max-width: 64ch; font-size: .95rem; line-height: 1.65; color: var(--muted); word-break: keep-all; }
+.turn-derivation .substitution, .turn-derivation pre {
+  margin: 8px 0; padding: 10px 14px; background: var(--surface); color: var(--ink);
+  font: .93rem/1.55 var(--code-font); font-variant-numeric: tabular-nums;
+}
+.turn-derivation pre { overflow-x: auto; }
+.turn-page .lesson-nav { border-top: 0; margin-top: 4px; }
+@media (min-width: 2260px) {
+  :root:has(.turn-page) { font-size: clamp(21px, .9vw, 34px); }
+  body:has(.turn-page) .head-wrap, .page.turn-page { max-width: min(85vw, 3260px); }
+  .turn-prompt h1 { font-size: 2.55rem; }
+  .turn-visual .arm-canvas { height: clamp(580px, 46vh, 1040px); }
+  .turn-coordinates th, .turn-coordinates td { padding: .4rem .6rem; }
+  .turn-intro, .turn-feedback p { max-width: 36em; }
+  .top-trace { width: 8rem; }
+}
+@media (max-width: 1020px) {
+  .turn-lesson { grid-template-columns: minmax(260px, .85fr) minmax(0, 1.25fr); gap: 22px; }
+  .turn-prompt h1 { font-size: clamp(1.85rem, 3.4vw, 2.25rem); }
+  .prediction-options span { padding: 7px 9px; }
+  .turn-joint-fields { grid-template-columns: 1fr; }
+}
+@media (max-width: 790px) {
+  .turn-lesson { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "prompt" "stage" "observation" "notes"; }
+  .turn-prompt h1 { margin-top: 15px; }
+  .turn-prompt h1 br { display: none; }
+  .turn-visual .arm-canvas { height: clamp(285px, 58vw, 390px); }
+  .prediction { margin: 15px 0 12px; }
+  .turn-feedback p { max-width: none; }
+}
+@media (max-width: 510px) {
+  .turn-page { padding-top: 17px; }
+  .turn-lesson { gap: 18px; }
+  .turn-prompt h1 { font-size: 1.95rem; }
+  .turn-prompt h1 br { display: initial; }
+  .top-trace { width: 92px; top: 7px; right: 7px; padding: 6px; }
+  .top-trace figcaption, .trace-key { font-size: .7rem; }
+  .top-trace figcaption { white-space: nowrap; }
+  .trace-key { gap: 5px; }
+  .turn-instruments { padding-inline: 12px; }
+}
