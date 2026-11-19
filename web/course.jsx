@@ -1,6 +1,7 @@
 import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {chapters, lessons, hrefFor, pad} from './course-index.js';
 import {Equation} from './lesson-controls.jsx';
+import Fieldwork from './fieldwork/fieldwork.jsx';
 
 function Icon({name}) {
   const shapes = {
@@ -13,6 +14,7 @@ function Icon({name}) {
     pause: <path d="M8 5v14m8-14v14" strokeWidth="3.5"/>,
     reset: <><path d="M4 10a8 8 0 1 1 1.5 7M4 4v6h6"/></>,
     close: <path d="m6 6 12 12M18 6 6 18"/>,
+    notebook: <><rect x="5" y="3.5" width="15" height="17" rx="2"/><path d="M8.5 3.5v17m3-11h5m-5 4h3"/></>,
     arm: <><path d="M3 20h12M7 19l2-8 6-6 5 3m-2 0 2 3 2-3"/><circle cx="9" cy="11" r="2.4"/><circle cx="15" cy="5" r="2.1"/></>,
   };
   return <svg className="course-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
@@ -44,7 +46,7 @@ function ChapterContents({lesson, onClose}) {
     onClick={event => { if (event.target === dialog.current) onClose(); }}>
     <div className="contents-inner">
       <header className="contents-head"><div><h2 id="contents-heading">강의 목차</h2>
-        <p>{chapters.length}개 단원 <span>·</span> {lessons.length}개 강의</p></div>
+        <p>{chapters.length}개 단원 <span>·</span> 강의 {lessons.length - chapters.length}개 <span>·</span> 단원 실습 {chapters.length}개</p></div>
         <button className="course-tool icon-only" onClick={onClose} aria-label="목차 닫기"><Icon name="close"/></button></header>
       <div className="contents-columns">
         <div className="chapter-tabs" role="tablist" aria-orientation="vertical" aria-label="단원">
@@ -57,9 +59,10 @@ function ChapterContents({lesson, onClose}) {
         <section className="chapter-pages" role="tabpanel" id="chapter-pages" aria-labelledby={'tab-chapter-' + selected}>
           <p className="chapter-number">제 {selected + 1} 단원</p>
           <h3>{chapter.title}</h3><p className="chapter-subject">{chapter.subject}</p>
-          <ol>{chapter.pages.map((page, index) => <li key={page.id}>
+          <ol>{chapter.pages.map((page, index) => <li key={page.id} className={page.lab ? 'contents-lab' : undefined}>
             <a href={hrefFor(page)} onClick={onClose} aria-current={page.id === lesson.id ? 'page' : undefined}>
-              <span>{pad(index + 1)}</span><strong>{page.title}</strong><Icon name="next"/></a></li>)}</ol>
+              <span>{page.lab ? <Icon name="notebook"/> : pad(index + 1)}</span>
+              <strong>{page.lab ? '단원 실습 · ' : ''}{page.title}</strong><Icon name="next"/></a></li>)}</ol>
         </section>
       </div>
     </div>
@@ -218,6 +221,7 @@ export default function Course({hash}) {
     document.title = lesson.title + ' · 매니퓰레이터 공학';
     if (lesson.id !== previousId.current) {
       previousId.current = lesson.id;
+      setContentsOpen(false);
       heading.current?.focus({preventScroll: true});
     }
   }, [lesson]);
@@ -248,7 +252,9 @@ export default function Course({hash}) {
     <header className="course-header"><div className="course-bar">
       <a className="course-brand" href={hrefFor(lessons[0])} aria-label="매니퓰레이터 공학 첫 강의">
         <span className="course-emblem"><Icon name="arm"/></span>매니퓰레이터 공학</a>
-      <nav aria-label="강의 도구" className="course-tools"><button className="course-tool" ref={contentsTrigger}
+      <nav aria-label="강의 도구" className="course-tools">
+        {!lesson.lab && <a className="course-tool" href={hrefFor(chapter.practical)}><Icon name="notebook"/>단원 실습</a>}
+        <button className="course-tool" ref={contentsTrigger}
         aria-haspopup="dialog" onClick={() => setContentsOpen(true)}><Icon name="contents"/>강의 목차</button>
         {document.fullscreenEnabled && <button className="course-tool icon-only" aria-label={fullscreen ? '전체 화면 종료' : '전체 화면'}
           title={fullscreen ? '전체 화면 종료' : '전체 화면'} onClick={async () => {
@@ -256,7 +262,8 @@ export default function Course({hash}) {
             catch { setFullscreen(Boolean(document.fullscreenElement)); }
           }}><Icon name={fullscreen ? 'exit' : 'full'}/></button>}</nav>
     </div></header>
-    <Lecture key={lesson.id} lesson={lesson} saved={values.current[lesson.id]} onSave={values} headingRef={heading}/>
+    {lesson.lab ? <Fieldwork key={lesson.id} lesson={lesson} headingRef={heading}/>
+      : <Lecture key={lesson.id} lesson={lesson} saved={values.current[lesson.id]} onSave={values} headingRef={heading}/>}
     <footer className="course-footer"><nav className="course-bar slide-navigation" aria-label="강의 이동">
       {index > 0 ? <a className="move-link previous" href={hrefFor(lessons[index-1])}><Icon name="prev"/>이전</a>
         : <button className="move-link previous" disabled><Icon name="prev"/>이전</button>}
@@ -266,7 +273,7 @@ export default function Course({hash}) {
           aria-label={page.title} title={page.title} aria-current={i === lesson.pageIndex ? 'step' : undefined}/>)}</div>
         <span className="progress-count">{pad(lesson.pageIndex+1)} <span>/</span> {pad(chapter.pages.length)}</span></div>
       {index + 1 < lessons.length ? <a className="move-link next" href={hrefFor(lessons[index+1])}>
-        {lessons[index+1].chapter !== chapter ? '다음 단원' : '다음'}<Icon name="next"/></a>
+        {lessons[index+1].lab ? '단원 실습으로' : lessons[index+1].chapter !== chapter ? '다음 단원' : '다음'}<Icon name="next"/></a>
         : <button className="move-link next" onClick={() => setContentsOpen(true)}>목차로<Icon name="contents"/></button>}
     </nav></footer>
     {contentsOpen && <ChapterContents lesson={lesson} onClose={close}/>}

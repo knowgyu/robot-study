@@ -202,6 +202,7 @@ export function renderGradingHtml(labs, snapshot, exportedAtIso) {
 <body>
 <header>
   <h1>로봇 실습 채점용 기록</h1>
+  <p>측정 표는 강의 시뮬레이션과 교육용 모의 기록을 사용합니다. 관찰 상태는 학습자가 화면에서 확인한 조건을 나타냅니다.</p>
   <p><strong>${coverage}</strong> · 미응답 ${totalQuestions - answeredQuestions}문항</p>
   <p>응답 문항 만점 ${answeredPoints}점 · 전체 문항 만점 ${totalPoints}점</p>
   <p>내보낸 시각 <time datetime="${escapeHtml(exportedAtIso)}">${escapeHtml(exportedAtIso)}</time></p>
