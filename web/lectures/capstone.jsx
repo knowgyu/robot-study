@@ -239,7 +239,7 @@ export default [
     id:'six-pick-place',
     title:'물체를 집고 옮긴 뒤 놓는 순서',
     lead:'접근부터 후퇴까지 재생하세요. 그리퍼를 닫은 뒤 물체가 팔과 함께 움직이기 시작하는 시각과, 풀어 준 뒤 물체가 남는 위치를 보세요.',
-    figure:'6축 팔의 접근·부착·우회·해제 타임라인',
+    figure:'6축 집게와 운반물의 이동 경로',
     reading: "집는 순간에 TCP 기준 물체 자세를 저장합니다. 운반 중에는 실제 TCP 변환에 이 상대변환을 곱합니다.",
     math:String.raw`{}^0T_{\mathrm{obj}}(t)={}^0T_{\mathrm{TCP}}(t)\,{}^{\mathrm{TCP}}T_{\mathrm{obj}}`,
     code:'if just_attached:\n    T_rel = np.linalg.inv(T_tcp) @ T_obj\nif attached:\n    T_obj = T_tcp @ T_rel',
@@ -257,8 +257,10 @@ export default [
           ['운반물 간격',signedMM(cargoClearance(frame))],
         ],
         note:frame.cargo.attached
-          ? '물체는 TCP에 대한 강체 변환을 고정해 실제 TCP를 따라갑니다. 그리퍼의 마찰과 접촉력은 계산 범위 밖입니다.'
-          : '물체 자세는 부착 전에는 출발 위치, 해제 후에는 놓은 위치에 고정됩니다. 반투명 원은 출발·목표 높이를 표시합니다.',
+          ? '표의 간격은 상자 전체를 감싸는 구에서 장애물까지 잰 거리입니다. 집게가 물체를 미끄러짐 없이 잡고 있다고 가정합니다.'
+          : ['release','retreat'].includes(frame.phase)
+            ? '해제한 물체는 그 순간의 월드 자세를 유지합니다. TCP가 후퇴해도 상자 중심은 목표에서 '+(pickPlace.metrics.cargoPlacementErrorM*1000).toFixed(2)+' mm 떨어진 자리에 남습니다.'
+            : '파란 원 위에 놓인 상자가 집을 물체입니다. 집게를 닫고 물체를 부착하는 순간부터 운반물 간격을 잽니다.',
       };
     },
     Visual:PickVisual,
