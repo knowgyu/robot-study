@@ -9,6 +9,13 @@
 1. **순기구학(FK)**에서 어깨각을 30°로 바꿉니다. 팔꿈치각을 그대로 둬도 아래팔의 방향이 왜 바뀌는지 확인합니다. 마지막 단계에서는 베이스를 90° 돌리기 전후의 `x`, `y`, `z`를 비교합니다.
 2. **역기구학(IK)**에서 목표점을 옮깁니다. 같은 점에 닿는 두 자세의 관절각을 비교한 뒤 팔을 다 펴도 닿지 않는 점을 넣어 봅니다. 이 단원은 베이스를 고정하고 한 평면에서 위치를 풉니다.
 
+저장소 루트에서 PowerShell로 Windows Chrome을 열 수도 있습니다.
+
+```powershell
+$preview = [uri](Resolve-Path .\robot-lab-preview.html).Path
+Start-Process "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" -ArgumentList $preview.AbsoluteUri
+```
+
 웹의 3D 팔은 관절각으로 계산한 자세를 그립니다. 토크, 중력, 관성에 따른 움직임은 아래 MuJoCo 실습에서 다룹니다.
 
 ## 학습 순서
@@ -25,7 +32,29 @@
 
 ## MuJoCo 실습
 
-WSL 또는 Linux에서 Python 가상환경을 만들어 실행할 수 있습니다. `--headless`를 빼면 뷰어를 엽니다. WSL에서 뷰어를 띄울 때는 WSLg가 필요합니다.
+저장소 루트에서 Python 가상환경을 만들고 아래 예제를 실행합니다. `--headless`를 빼면 MuJoCo 3D 뷰어가 열립니다.
+
+### Windows PowerShell
+
+Python 3.12로 확인했습니다. 먼저 두 예제를 창 없이 실행합니다. 1축 그래프는 Windows 임시 폴더의 `one-joint.png`에 저장됩니다.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install mujoco==3.13.0 numpy==2.5.3 matplotlib==3.11.2
+.\.venv\Scripts\python.exe 03_one_joint_open_loop.py --headless --torque 1.2 --plot (Join-Path $env:TEMP 'one-joint.png')
+.\.venv\Scripts\python.exe 04_three_joint_ik.py --headless --xyz 0.35 0.16 0.70
+```
+
+아래 명령은 하나씩 실행합니다. 다음 명령을 실행하기 전에 열린 뷰어를 닫습니다.
+
+```powershell
+.\.venv\Scripts\python.exe 03_one_joint_open_loop.py --torque 1.2
+.\.venv\Scripts\python.exe 04_three_joint_ik.py --xyz 0.35 0.16 0.70
+```
+
+### WSL 또는 Linux
+
+WSL에서 뷰어를 띄울 때는 WSLg가 필요합니다.
 
 ```bash
 python3 -m venv .venv
@@ -42,6 +71,18 @@ python 04_three_joint_ik.py --headless --xyz 0.35 0.16 0.70
 ## 웹 소스 수정하기
 
 Node.js 24에서 아래 명령을 실행합니다. `npm run dev`로 개발 화면을 열 수 있습니다. `npm run build`는 저장소 루트의 `robot-lab-preview.html`을 갱신합니다.
+
+### Windows PowerShell
+
+```powershell
+Set-Location web
+node --version
+npm.cmd ci
+npm.cmd test
+npm.cmd run build
+```
+
+### WSL 또는 Linux
 
 ```bash
 cd web
