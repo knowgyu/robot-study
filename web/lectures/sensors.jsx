@@ -1,8 +1,9 @@
 import React from 'react';
 import { LineChart } from '../lecture-ui.jsx';
+import { kalmanInk, KalmanUpdateVisual } from './kalman-visual.jsx';
 import {
-  backlashTrace, decodeCount, DROPOUT_START, DURATION, encodeAngle, ENCODER,
-  filterVelocity, kalmanTrace, rmse, sampleEncoder,
+  angleUpdate, backlashTrace, captureKalmanSample, decodeCount, DROPOUT_START, DURATION,
+  encodeAngle, ENCODER, filterVelocity, KALMAN_ENCODER, kalmanTrace, rmse, sampleEncoder,
 } from './sensors-model.js';
 
 const blue = '#9ac5ff';
@@ -157,7 +158,7 @@ const velocity = {
   Visual: TimePlot,
 };
 
-const kalmanRate = 25;
+const kalmanRate = KALMAN_ENCODER.rate;
 const kalmanControls = [
   timeControl(2.68),
   number('outage', '2초부터 측정 누락', 1, 0, 1.6, 0.04, 's'),
@@ -167,7 +168,7 @@ const kalmanControls = [
 
 function kalmanExperiment({ time, outage, q, r }) {
   const samples = kalmanTrace(
-    sampleEncoder({ rate: kalmanRate, sigma: 0.6, countsPerRev: 128, outage }),
+    sampleEncoder({ ...KALMAN_ENCODER, outage }),
     kalmanRate, q, r,
   );
   return { samples, now: nearest(samples, time) };
@@ -247,4 +248,54 @@ const covariance = {
   Visual: TimePlot,
 };
 
-export default [calibration, backlash, velocity, prediction, covariance];
+const capturedSample = captureKalmanSample();
+const updateLesson = {
+  id: 'encoder-kalman-update',
+  title: '칼만 보정 한 번을 분포로 읽기',
+  lead: '측정이 계속 들어온 모의 실험에서 2.00초 표본을 꺼냈습니다. 측정 분산 R을 바꿔 보정된 각도가 어느 쪽에 가까워지고 분포 폭이 얼마나 줄어드는지 살펴보세요.',
+  figure: '표본 하나로 각도 추정이 바뀌는 과정',
+  reading: '예측과 측정각을 고정하고 이 표본의 R만 바꿉니다. 조작 단계는 같은 표본에서 계산을 펼쳐 보이는 순서입니다. 곡선은 전체 상태에서 각도 성분만 보여 줍니다.',
+  math: String.raw`\begin{aligned}
+    K_\theta &= \frac{{\color{${kalmanInk.prior}}P_{\theta\theta}^-}}
+       {{\color{${kalmanInk.prior}}P_{\theta\theta}^-}+{\color{${kalmanInk.measure}}R}} \\
+    {\color{${kalmanInk.posterior}}\hat\theta^+}
+      &= {\color{${kalmanInk.prior}}\hat\theta^-}
+      + K_\theta\,{\color{${kalmanInk.measure}}(z-\hat\theta^-)} \\
+    {\color{${kalmanInk.posterior}}P_{\theta\theta}^+}
+      &= (1-K_\theta){\color{${kalmanInk.prior}}P_{\theta\theta}^-}
+  \end{aligned}`,
+  code: 'gain = prior_var / (prior_var + R)\nresidual = measured - prior_mean\nmean = prior_mean + gain * residual\nvariance = (1 - gain) * prior_var',
+  controls: [
+    {
+      ...number('phase', '보정 과정 펼치기', 1, 0, 2, 0.02),
+      stopsLabel: '보정 단계 선택',
+      stops: [
+        { value: 0, label: '예측' },
+        { value: 1, label: '측정' },
+        { value: 2, label: '보정' },
+      ],
+    },
+    number('r', '이 표본의 측정 분산 R', 1, 0.36, 4, 0.04, '°²'),
+  ],
+  motion: { key: 'phase', from: 0, to: 2, seconds: 4.4 },
+  compute({ phase, r }) {
+    const sample = capturedSample;
+    const update = angleUpdate(sample.priorAngle, sample.priorVariance, sample.measured, r);
+    const note = phase < .24
+      ? '파란 곡선의 중심은 예측각입니다. 폭은 다음 측정값을 받기 직전 각도 추정의 불확실성을 나타냅니다.'
+      : phase <= 1.20
+        ? '측정 우도는 가정한 각도에서 이 측정값이 나올 가능성을 나타냅니다. 주황색 화살표가 예측각에서 측정각까지의 잔차입니다.'
+        : '초록색 화살표는 잔차에 가중치 Kθ를 곱한 보정량입니다. 예측 분포에 측정 우도를 곱하고 면적을 1로 맞추면 보정 후 분포가 됩니다.';
+    return {
+      sample, update, note,
+      metrics: [
+        ['예측각 · 표준편차', `${degrees(sample.priorAngle)} · ${sigmaText(sample.priorVariance)}`],
+        ['측정각 · 표준편차', phase > .24 ? `${degrees(sample.measured)} · ${sigmaText(r)}` : '측정 단계에서 표시'],
+        ['보정각 · 표준편차', phase > 1.20 ? `${degrees(update.angle)} · ${sigmaText(update.variance)}` : '보정 단계에서 표시'],
+      ],
+    };
+  },
+  Visual: KalmanUpdateVisual,
+};
+
+export default [calibration, backlash, velocity, prediction, covariance, updateLesson];

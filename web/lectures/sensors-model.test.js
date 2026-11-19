@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  backlashTrace, decodeCount, encodeAngle, ENCODER, filterVelocity, kalmanTrace, sampleEncoder,
+  angleUpdate, backlashTrace, captureKalmanSample, decodeCount, encodeAngle, ENCODER,
+  filterVelocity, gaussianDensity, kalmanTrace, sampleEncoder,
 } from './sensors-model.js';
 
 test('calibration converts signed counts across both sides of the zero pose', () => {
@@ -73,5 +74,41 @@ test('Kalman covariance stays positive semidefinite at parameter extremes', () =
         assert.ok(p00 > 0 && p11 > 0 && p00 * p11 - p01 ** 2 >= 0);
       }
     }
+  }
+});
+
+test('captured scalar angle update matches the existing two-state update', () => {
+  const sample = captureKalmanSample();
+  assert.equal(sample.time, 2);
+  assert.notEqual(sample.measured, null);
+  const update = angleUpdate(sample.priorAngle, sample.priorVariance, sample.measured, 1);
+  assert.ok(Math.abs(update.innovation) > 1);
+  assert.equal(update.gain, sample.gain);
+  assert.equal(update.angle, sample.estimated);
+  assert.equal(update.variance, sample.p00);
+});
+
+test('displayed posterior equals the normalized product across measurement variance extremes', () => {
+  const { priorAngle, priorVariance, measured } = captureKalmanSample();
+  let lastGain = 1;
+  let lastVariance = 0;
+  for (const r of [0.36, 1, 4]) {
+    const update = angleUpdate(priorAngle, priorVariance, measured, r);
+    assert.ok(update.gain < lastGain && update.variance > lastVariance);
+    assert.ok(update.variance < priorVariance && update.variance < r);
+    assert.ok(update.angle > priorAngle && update.angle < measured);
+    lastGain = update.gain;
+    lastVariance = update.variance;
+    const evidence = gaussianDensity(measured, priorAngle, priorVariance + r);
+    let integral = 0;
+    for (let i = 0; i < 4800; i++) {
+      const theta = -12 + (i + 0.5) * 0.005;
+      const posterior = gaussianDensity(theta, update.angle, update.variance);
+      const product = gaussianDensity(theta, priorAngle, priorVariance) *
+        gaussianDensity(theta, measured, r) / evidence;
+      assert.ok(Math.abs(posterior - product) < 1e-12);
+      integral += posterior * 0.005;
+    }
+    assert.ok(Math.abs(integral - 1) < 1e-12);
   }
 });

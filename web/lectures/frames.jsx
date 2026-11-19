@@ -179,37 +179,49 @@ function PlanarChain({values, data}) {
   </Drawing>;
 }
 
-function OrderPanel({x, title, initial, middle, result, color, middleText, resultText, angle, rotateFirst}) {
-  const pos = project(x + 146, 218, 170);
-  const origin = pos([0, 0]);
-  const p1 = pos(initial);
-  const p2 = pos(middle);
-  const p3 = pos(result);
-  return <Panel x={x} width={360} title={title}>
-    <Axes origin={origin} length={40} color={muted} names={['x','z']}/>
-    {rotateFirst ?
-      <>
-        <AngleArc origin={origin} radius={initial[0] * 170} sweep={angle} color={muted} dash="4 5"/>
-        {middle[0] !== result[0] && <Arrow from={p2} to={p3} color={color}/>}
-      </> :
-      <>
-        {initial[0] !== middle[0] && <Arrow from={p1} to={p2} color={muted} dash="4 5"/>}
-        <AngleArc origin={origin} radius={middle[0] * 170} sweep={angle} color={color}/>
-      </>}
-    <Dot at={p1} color={muted} ghost radius={6}/>
-    <Dot at={p2} color={muted} radius={5}/>
-    <Dot at={p3} color={color} radius={7}/>
-    <Caption x={x + 23} y={294} size={15}>{middleText + ' ' + meters(middle)}</Caption>
-    <Caption x={x + 23} y={323} fill={color} size={19} fontWeight="700">{resultText + ' ' + meters(result)}</Caption>
+function OrderPanel({x, rotateFirst, data, progress}) {
+  const pos = project(x + 138, 218, 209);
+  const tip = rotateFirst ? data.tr : data.rt;
+  const localOrigin = rotateFirst ? data.trOrigin : data.rtOrigin;
+  const angle = rotateFirst ? data.trAngle : data.rtAngle;
+  const center = pos(localOrigin);
+  const base = pos([0,0]);
+  const rotating = progress <= 50 ? rotateFirst : !rotateFirst;
+  const rotationLabel = rotateFirst ? 'TRp · 회전 → 이동' : 'RTp · 이동 → 회전';
+  return <Panel x={x} width={360} title={rotationLabel}>
+    <Caption x={x+23} y={72} size={16} fill={rotating ? blue : rust}>
+      {progress===0 ? '출발 · 같은 점 p' : progress===100 ? '두 변환 완료' :
+        (progress<=50 ? '첫 변환 · ' : '둘째 변환 · ')+(rotating ? '원점 주위로 회전' : '가로로 평행이동')}
+    </Caption>
+    <Segment from={pos([-.48,0])} to={pos([.82,0])} color="#506075"/>
+    <Segment from={pos([0,-.21])} to={pos([0,.58])} color="#506075"/>
+    <Caption x={pos([.82,0])[0]} y={base[1]+17} size={14}>x</Caption>
+    <Caption x={base[0]-13} y={pos([0,.58])[1]} size={14}>z</Caption>
+    <g transform={'translate('+center.join(' ')+') rotate('+(-angle)+')'}>
+      <rect x="-16" y="-26" width="99" height="49" rx="2" fill="#9ac5ff" fillOpacity=".08" stroke="#57799c"/>
+      {[-5,13,31,49,67].map(v => <line key={v} x1={v} x2={v} y1="-26" y2="23" stroke="#3e5770"/>)}
+      {[-13,5].map(v => <line key={v} x1="-16" x2="83" y1={v} y2={v} stroke="#3e5770"/>)}
+      <path d="M0 0h66" fill="none" stroke={blue} strokeWidth="2"/>
+    </g>
+    {data.trace.map((part,i) => <polyline key={i}
+      points={part.map(sample => pos(rotateFirst ? sample.tr : sample.rt).join(',')).join(' ')}
+      fill="none" stroke={rotateFirst === (i===0) ? blue : rust} strokeWidth="3.2"
+      strokeDasharray={i===0?'5 3':undefined} strokeLinejoin="round"/>)}
+    {Math.hypot(...localOrigin)>.002 && <Arrow from={base} to={center} color={rust} width={1.7} dash="3 4"/>}
+    <Dot at={base} color={muted} radius={4}/>
+    <Dot at={pos(localTip)} color={muted} radius={5} ghost/>
+    <Dot at={center} color={rust} radius={4}/>
+    <Dot at={pos(tip)} color={green} radius={6}/>
+    <Segment from={[x+23,295]} to={[x+337,295]} color="#34465c"/>
+    <Caption x={x+23} y={322} size={16} fill={muted}>격자 원점</Caption>
+    <Caption x={x+335} y={322} size={18} textAnchor="end" fill={rust}>{meters(localOrigin)}</Caption>
   </Panel>;
 }
 
 function OrderComparison({values, data}) {
-  return <Drawing label={'회전 후 이동 ' + meters(data.tr) + ', 이동 후 회전 ' + meters(data.rt)}>
-    <OrderPanel x={12} title="회전 → 이동" initial={localTip} middle={data.rotated} result={data.tr} color={green}
-      middleText="회전 직후" resultText="TRp" angle={values.angle} rotateFirst/>
-    <OrderPanel x={388} title="이동 → 회전" initial={localTip} middle={data.translated} result={data.rt} color={rust}
-      middleText="이동 직후" resultText="RTp" angle={values.angle}/>
+  return <Drawing label={'진행 '+values.progress+'%, 회전 후 이동 '+meters(data.tr)+', 이동 후 회전 '+meters(data.rt)}>
+    <OrderPanel x={12} rotateFirst data={data} progress={values.progress}/>
+    <OrderPanel x={388} rotateFirst={false} data={data} progress={values.progress}/>
   </Drawing>;
 }
 
@@ -337,27 +349,37 @@ export default [
   {
     id:'homogeneous-order',
     title:'동차변환의 곱 순서 바꾸기',
-    lead:'같은 점 p에서 출발해 회전과 평행이동의 순서만 바꿉니다. 회전은 베이스 원점 기준입니다. 두 그림에서 마지막 점의 위치를 비교하세요.',
-    figure:'빈 점은 출발점 · 점선은 첫 단계 · 실선은 두 번째 단계',
-    reading: "T는 가로 이동, R은 원점 주위 회전입니다. TR에서는 R이 점에 먼저 작용합니다.",
+    lead:'같은 점에 회전과 이동을 한 번씩 적용합니다. 첫 변환에서 멈춘 뒤, 어느 쪽의 격자 원점이 둘째 변환에서 원호를 그릴지 예상해 보세요.',
+    figure:'두 행렬이 점과 격자를 움직이는 순서',
+    reading:'열벡터에는 오른쪽 행렬부터 작용합니다. 파란 R은 베이스 원점 주위 회전, 주황 T는 베이스 x축 방향 이동입니다.',
     math:String.raw`\begin{aligned}
-       TR\bar{\mathbf p}&=\begin{bmatrix}R_\theta\mathbf p+\mathbf t\\1\end{bmatrix}\\
-       RT\bar{\mathbf p}&=\begin{bmatrix}R_\theta\mathbf p+R_\theta\mathbf t\\1\end{bmatrix}
+       \textcolor{#ffc19f}{T}\textcolor{#9ac5ff}{R}\bar p&=\begin{bmatrix}\textcolor{#9ac5ff}{R_\theta}p+\textcolor{#ffc19f}{t}\\1\end{bmatrix}\\
+       \textcolor{#9ac5ff}{R}\textcolor{#ffc19f}{T}\bar p&=\begin{bmatrix}\textcolor{#9ac5ff}{R_\theta}p+\textcolor{#9ac5ff}{R_\theta}\textcolor{#ffc19f}{t}\\1\end{bmatrix}
     \end{aligned}`,
     code:"R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])\nT = np.eye(3)\nT[0, 2] = dx\np_tr, p_rt = T @ R @ p_h, R @ T @ p_h",
     controls:[
+      {key:'progress',label:'두 변환 진행률',initial:100,min:0,max:100,step:1,unit:'%',stopsLabel:'변환 단계로 이동',
+        stops:[{label:'출발',value:0},{label:'첫 변환 완료',value:50},{label:'두 변환 완료',value:100}]},
       {key:'angle',label:'회전각 θ',initial:68,min:-25,max:115,step:1,unit:'°'},
       {key:'shift',label:'평행이동 Δx',initial:.24,min:0,max:.24,step:.01,unit:'m'},
     ],
-    motion:{key:'angle',from:0,to:115,seconds:7},
-    compute({angle, shift}) {
-      const paths = compareOrders(localTip, angle, [shift,0]);
-      return {
-        ...paths,
-        metrics:[['회전 → 이동 · TRp', meters(paths.tr)], ['이동 → 회전 · RTp', meters(paths.rt)], ['두 끝점 사이 거리', format(paths.distance) + ' m']],
-        note:angle === 0 || shift === 0 ? '한 변환이 항등변환이면 두 순서의 결과가 같습니다.' :
-          '열벡터에는 오른쪽 행렬부터 작용합니다. 먼저 이동하면 그 이동 벡터도 뒤이은 회전의 영향을 받습니다.',
-      };
+    motion:{key:'progress',from:0,to:100,seconds:5.5,label:'순서 재생'},
+    compute({angle, shift, progress}) {
+      const at = u => compareOrders(localTip, angle, [shift,0], u);
+      const u = progress/100;
+      const state = at(u);
+      const trace = [[0,.5],[.5,1]].map(([start,finish]) => {
+        const end = Math.min(finish,u);
+        if (end<=start) return [];
+        const steps = Math.ceil(64*(end-start));
+        return Array.from({length:steps+1}, (_,i) => at(start+(end-start)*i/steps));
+      });
+      let note = '오른쪽 격자의 원점이 먼저 옮겨졌습니다. 둘째 회전은 점과 함께 이 이동 벡터까지 돌립니다. 마지막 식에 Rθt가 생기는 이유입니다.';
+      if (progress===0) note = '두 격자의 원점과 초록 점이 같은 위치에서 출발합니다. 첫 변환이 끝났을 때 주황색 격자 원점을 비교해 보세요.';
+      else if (progress<=50) note = '왼쪽에서는 점이 원점을 중심으로 회전합니다. 오른쪽에서는 점과 원점이 같은 거리만큼 이동해 격자의 방향이 유지됩니다.';
+      else if (progress===100 && (angle===0 || shift===0)) note = '한 변환이 항등변환이어서 최종 점이 겹칩니다. 회전각과 이동량을 모두 0 이외의 값으로 놓고 다시 비교해 보세요.';
+      return {...state, trace, metrics:[['왼쪽 현재 점 (x, z)',meters(state.tr)],
+        ['오른쪽 현재 점 (x, z)',meters(state.rt)],['현재 두 점 사이',format(state.distance)+' m']],note};
     },
     Visual:OrderComparison,
   },

@@ -14,12 +14,16 @@ export function mapPoint(local, angle, origin) {
   return add2(rotate2(local, angle), origin);
 }
 
-export function compareOrders(local, angle, translation) {
-  const rotated = rotate2(local, angle);
-  const translated = add2(local, translation);
-  const rt = rotate2(translated, angle);
-  const tr = add2(rotated, translation);
-  return {rotated, translated, tr, rt, distance: Math.hypot(tr[0] - rt[0], tr[1] - rt[1])};
+export function compareOrders(local, angle, translation, progress = 1) {
+  const first = Math.max(0, Math.min(1, 2 * progress));
+  const second = Math.max(0, Math.min(1, 2 * progress - 1));
+  const trAngle = angle * first;
+  const rtAngle = angle * second;
+  const trOrigin = translation.map(v => v * second);
+  const rtOrigin = rotate2(translation.map(v => v * first), rtAngle);
+  const tr = mapPoint(local, trAngle, trOrigin);
+  const rt = mapPoint(local, rtAngle, rtOrigin);
+  return {tr, rt, trOrigin, rtOrigin, trAngle, rtAngle, distance: Math.hypot(tr[0] - rt[0], tr[1] - rt[1])};
 }
 // MuJoCo 3.13.0: ARM XML in 04_three_joint_ik.py; set qpos in radians,
 // call mj_forward, and read data.site("tip").xpos in metres.

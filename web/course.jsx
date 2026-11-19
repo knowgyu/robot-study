@@ -94,8 +94,9 @@ function Control({spec, value, onChange}) {
       aria-valuetext={String(value) + (unit || '')}
       style={{'--fill': 100 * (value - min) / (max - min) + '%'}}
       onChange={event => { setDraft(null); onChange(key, Number(event.target.value)); }}/>
-    {spec.stops && <div className="timeline-stops" role="group" aria-label="작업 단계로 이동">
-      {spec.stops.map(stop => <button key={stop.value} type="button" title={stop.value+' s'}
+    {spec.stops && <div className="timeline-stops" role="group" aria-label={spec.stopsLabel ?? label+' 선택'}>
+      {spec.stops.map(stop => <button key={stop.value} type="button" title={stop.label+' · '+stop.value+(unit ?? '')}
+        aria-current={value === stop.value ? 'step' : undefined}
         onClick={() => { setDraft(null); onChange(key, stop.value); }}>{stop.label}</button>)}
     </div>}
   </div>;
@@ -122,12 +123,14 @@ function Lecture({lesson, saved, onSave, headingRef}) {
   const defaults = useMemo(() => Object.fromEntries(lesson.controls.map(c => [c.key, c.initial])), [lesson]);
   const [values, setValues] = useState(saved ?? defaults);
   const [play, setPlay] = useState(null);
-  const {motion, Visual} = lesson;
+  const {Visual} = lesson;
+  const motions = lesson.motions ?? (lesson.motion ? [lesson.motion] : []);
   const data = useMemo(() => lesson.compute(values), [lesson, values]);
   useEffect(() => { onSave.current[lesson.id] = values; }, [lesson.id, values, onSave]);
 
   useEffect(() => {
     if (!play) return;
+    const {motion} = play;
     let frame;
     let lastPaint = -Infinity;
     const component = lesson.controls.find(c => c.key === motion.key);
@@ -143,22 +146,23 @@ function Lecture({lesson, saved, onSave, headingRef}) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [play, lesson, motion]);
+  }, [play, lesson]);
 
   function change(key, value) {
     setPlay(null);
     setValues(previous => ({...previous, [key]: value}));
   }
-  function togglePlay() {
-    if (play) { setPlay(null); return; }
+  function togglePlay(motion) {
+    if (play?.motion === motion) { setPlay(null); return; }
     const current = values[motion.key];
     const fraction = (current - motion.from) / (motion.to - motion.from);
-    const start = fraction >= 0 && fraction < 1 ? current : motion.from;
+    const inRange = fraction >= 0 && fraction < 1;
+    const start = current !== motion.to && (inRange || motion.startAtCurrent) ? current : motion.from;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       change(motion.key, motion.to);
       return;
     }
-    setPlay({from: start, started: performance.now(),
+    setPlay({motion, from: start, started: performance.now(),
       duration: Math.abs((motion.to - start) / (motion.to - motion.from)) * motion.seconds * 1000});
   }
   function reset() { setPlay(null); setValues(defaults); }
@@ -172,14 +176,19 @@ function Lecture({lesson, saved, onSave, headingRef}) {
     <div className="lecture-layout">
       <section className="lesson-calculation" aria-label="수식과 계산">
         <section className="math-block"><h2>관계식</h2><Equation tex={data.math ?? lesson.math}/>
-          <p className="math-reading">{lesson.reading}</p></section>
+          <p className="math-reading">{data.reading ?? lesson.reading}</p></section>
         <section className="code-block"><h2>계산 코드 <span>Python</span></h2><Code code={data.code ?? lesson.code}/></section>
         <section className="lesson-observation"><h2>결과 읽기</h2><p>{data.note}</p></section>
       </section>
       <section className="lecture-experiment" aria-labelledby="diagram-heading">
         <header className="experiment-head"><h2 id="diagram-heading">{lesson.figure}</h2>
-          <div className="experiment-actions">{motion && <button className={'course-tool play-control' + (play ? ' playing' : '')}
-            onClick={togglePlay} aria-pressed={Boolean(play)}><Icon name={play ? 'pause' : 'play'}/>{play ? '일시정지' : '재생'}</button>}
+          <div className="experiment-actions">{motions.map(motion => {
+            const active = play?.motion === motion;
+            return <button key={motion.key} className={'course-tool play-control' + (active ? ' playing' : '')}
+              aria-label={active && motions.length > 1 ? motion.label+' 일시정지' : undefined}
+              onClick={() => togglePlay(motion)} aria-pressed={active}><Icon name={active ? 'pause' : 'play'}/>
+              {active ? '일시정지' : motion.label ?? '재생'}</button>;
+          })}
             <button className="course-tool icon-only" title="입력 초기화" aria-label="입력 초기화" onClick={reset}><Icon name="reset"/></button>
           </div>
         </header>

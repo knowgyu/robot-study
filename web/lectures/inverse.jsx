@@ -182,58 +182,116 @@ const spatial = {
   Visual: SpatialVisual,
 };
 
-function VelocityVisual({data}) {
-  const [a, b] = data.columns;
-  const map = plane(358, 176, 210);
-  const pixels = 210;
-  const center = map(0, 0);
-  return <svg viewBox="0 0 730 360" style={svgStyle} role="img" aria-label="자코비안 열벡터와 단위 관절속도의 말단 속도 타원">
-    <defs>{[blue, green, rust].map((color, i) =>
-      <marker key={color} id={`velocity-${i}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-        <path d="M 0 0 L 10 5 L 0 10 Z" fill={color}/>
-      </marker>)}</defs>
-    <Axes map={map} radius={0.72} labels={['ṙ (m/s)', 'ż (m/s)']}/>
-    <g transform={`translate(${center.join(' ')}) rotate(${-data.ellipse.angle / radians})`}>
-      {data.ellipse.rank === 1
-        ? <line x1={-data.ellipse.major * pixels} x2={data.ellipse.major * pixels} stroke={muted} strokeWidth="2" strokeDasharray="6 5"/>
-        : <ellipse rx={data.ellipse.major * pixels} ry={data.ellipse.minor * pixels}
-          fill="#233348" fillOpacity="0.55" stroke={muted} strokeWidth="2"/>}
-    </g>
-    {[a, b, data.velocity].map((vector, i) => <Segment key={i} from={center} to={map(...vector)}
-      stroke={[blue, green, rust][i]} strokeWidth={i === 2 ? 2.8 : 3}
-      strokeDasharray={i === 1 ? '6 3' : i === 2 ? '2 3' : undefined}
-      markerEnd={`url(#velocity-${i})`}/>)}
-    <circle cx={map(...data.velocity)[0]} cy={map(...data.velocity)[1]} r="3.6" fill={rust}/>
-    <Legend x={38} y={65} color={blue}>어깨 1 rad/s</Legend>
-    <Legend x={38} y={93} color={green} dash="6 3">팔꿈치 1 rad/s</Legend>
-    <Legend x={38} y={121} color={rust} dash="2 3">선택한 조합</Legend>
+function VelocityVisual({values, data}) {
+  const input = plane(330, 163, 81);
+  const output = plane(625, 163, 164);
+  const arm = plane(105, 163, 146);
+  const pose = forward([0, values.shoulder, values.elbow]).points.map(([x,,z]) => arm(x, z - shoulderHeight));
+  const tool = pose[pose.length - 1];
+  const toolArrow = [tool[0] + 52 * data.velocity[0], tool[1] - 52 * data.velocity[1]];
+  const angle = values.shoulder * radians;
+  const normal = [-Math.sin(angle), -Math.cos(angle)];
+  const direction = angle => [Math.cos(angle * radians), Math.sin(angle * radians)];
+  const tip = input(...data.qdot);
+  const sum = output(...data.velocity);
+  const jointOne = output(...data.first);
+  const path = (map, matrix, end) => {
+    const n = Math.max(1, Math.ceil(end / 3));
+    return Array.from({length:n + 1}, (_, i) => {
+      const v = direction(end * i / n);
+      return map(...(matrix ? multiply(matrix, v) : v)).join(',');
+    }).join(' ');
+  };
+  function arrow(from, to, color, dash) {
+    if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 1) return null;
+    return <Segment from={from} to={to} stroke={color} strokeWidth="2.8" strokeDasharray={dash}
+      markerEnd={'url(#jac-arrow-' + color.slice(1) + ')'}/>;
+  }
+  function axes(x, y, reach, xLabel, yLabel) {
+    return <g stroke={axis}>
+      <path d={'M '+(x-reach)+' '+y+'h'+reach*2+' M '+x+' '+(y+reach)+'v'+(-2*reach)} fill="none"/>
+      <Label at={[x+reach-2,y+17]} stroke="none" textAnchor="end">{xLabel}</Label>
+      <Label at={[x+6,y-reach+9]} stroke="none">{yLabel}</Label>
+    </g>;
+  }
+  return <svg viewBox="0 0 800 324" style={svgStyle} role="img"
+    aria-label={'2관절 팔, 관절속도 단위원과 그 상. 현재 가능한 독립 속도 방향 '+data.ellipse.rank+'개.'}>
+    <defs>{[blue,green,rust].map(color => <marker key={color} id={'jac-arrow-'+color.slice(1)}
+      viewBox="0 0 8 8" refX="7" refY="4" markerWidth="4" markerHeight="4" orient="auto">
+      <path d="M0 0 8 4 0 8 2 4Z" fill={color}/></marker>)}</defs>
+    <path d="M211 16v258 M453 16v134 M453 199v75 M23 280h754" stroke="#334356" fill="none"/>
+    {[[105,'팔의 자세'],[330,'관절속도 (rad/s)'],[625,'팔 끝 속도 (m/s)']].map(([x,s]) =>
+      <Label key={s} at={[x,32]} textAnchor="middle" fill="#e5effa" fontWeight="650" fontSize="17">{s}</Label>)}
+    <path d="M27 163h157 M105 240V87" stroke={axis} strokeDasharray="3 4" fill="none"/>
+    {pose.slice(1).map((p,i) => <Segment key={i} from={pose[i]} to={p} stroke={i ? green : blue}
+      strokeWidth="8" strokeLinecap="round"/>)}
+    {pose.map(([cx,cy],i) => <circle key={i} cx={cx} cy={cy} r={i===2?5:6}
+      fill={i===2?rust:background} stroke={i===1?green:blue} strokeWidth="2"/>)}
+    {data.ellipse.rank===1 && <Segment
+      from={[tool[0] - 28*normal[0], tool[1] - 28*normal[1]]}
+      to={[tool[0] + 28*normal[0], tool[1] + 28*normal[1]]}
+      stroke={rust} strokeDasharray="2 4" strokeWidth="1.3"/>}
+    {arrow(tool, toolArrow, rust)}
+    <Label at={[105,260]} textAnchor="middle">{'팔꿈치 '+values.elbow+'°'}</Label>
+
+    {axes(330,163,101,'q̇₁','q̇₂')}
+    <circle cx="330" cy="163" r="81" stroke="#647a90" strokeDasharray="3 4" fill="none"/>
+    <polyline points={path(input,null,values.alpha)} fill="none" stroke={rust} strokeWidth="2.7"/>
+    {arrow(input(0,0), input(data.qdot[0],0), blue)}
+    {arrow(input(data.qdot[0],0), tip, green, '6 3')}
+    <Segment from={input(0,0)} to={tip} stroke={rust} strokeWidth="1.9"/>
+    <circle cx={tip[0]} cy={tip[1]} r="5" fill={rust} stroke={background} strokeWidth="1.8"/>
+    <Label at={[453,169]} fill="#d8e6f5" textAnchor="middle">J</Label>
+    <path d="M438 179h32m-6-5 6 5-6 5" stroke="#93a7bd" fill="none"/>
+
+    {axes(625,163,110,'ṙ','ż')}
+    <polyline points={path(output,data.J,360)} fill="none" stroke="#778699" strokeDasharray="3 4" strokeWidth="1.4"/>
+    <polyline points={path(output,data.J,values.alpha)} fill="none" stroke={rust} strokeWidth="2.8"/>
+    {arrow(output(0,0),jointOne,blue)}
+    {arrow(jointOne,sum,green,'6 3')}
+    <Segment from={output(0,0)} to={sum} stroke={rust} strokeWidth="1.6" strokeDasharray="2 4"/>
+    <circle cx={sum[0]} cy={sum[1]} r="5" fill={rust} stroke={background} strokeWidth="1.8"/>
+    <Label at={[105,307]} textAnchor="middle">{data.ellipse.rank===1?'두 링크가 일직선':'굽힌 두 링크'}</Label>
+    <Label at={[330,307]} textAnchor="middle">{'입력 방향 α = '+values.alpha+'°'}</Label>
+    <Legend x={478} y={308} color={blue}>어깨 성분</Legend>
+    <Legend x={596} y={308} color={green} dash="6 3">팔꿈치 성분</Legend>
+    <circle cx="735" cy="303" r="4" fill={rust}/><Label at={[747,308]}>합</Label>
   </svg>;
 }
 
 const differential = {
   id: 'ik-velocity-jacobian',
-  title: '자코비안과 속도 타원',
-  lead: '파란색과 초록색 화살표는 각 관절만 1 rad/s로 움직였을 때의 팔 끝 속도입니다. 팔꿈치각을 0°로 줄이면 두 화살표를 조합해 어느 방향으로 움직일 수 있나요?',
-  figure: '단위 관절속도 벡터가 만드는 말단 속도',
-  reading: "J의 각 열은 한 관절만 1 rad/s로 돌릴 때의 말단 속도입니다. 두 열의 선형결합으로 가능한 속도가 정해집니다.",
-  math: String.raw`\begin{aligned}\dot{\mathbf p}&=J\dot{\mathbf q},\quad J=[\partial_{q_1}\mathbf p\;\;\partial_{q_2}\mathbf p]\\ \sigma_i(J)&=\sqrt{\lambda_i(JJ^{\mathsf T})}\end{aligned}`,
-  code: ['sigma = np.linalg.svd(J, compute_uv=False)',
-    'qdot = np.array([np.cos(alpha), np.sin(alpha)])', 'pdot = J @ qdot'].join('\n'),
+  title: '자코비안은 속도 원을 어떻게 바꿀까?',
+  lead: '‘원 따라가기’를 누르면 한 쌍의 관절속도가 원을 돌고, 팔 끝의 속도는 타원을 그립니다. ‘팔 펴기’로 팔꿈치를 0°에 두면 팔 끝의 주황 화살표는 어느 방향으로만 움직일까요?',
+  figure: '관절속도 한 바퀴가 만드는 팔 끝 속도의 자취',
+  reading: 'J의 첫째 열은 어깨만, 둘째 열은 팔꿈치만 1 rad/s로 돌릴 때의 팔 끝 속도입니다. 각 열에 해당 관절속도를 곱해 화살표를 머리와 꼬리로 잇습니다.',
+  math: String.raw`\begin{aligned}\dot{\mathbf p}
+    &=\textcolor{#9ac5ff}{J_1\dot q_1}+\textcolor{#8be9cb}{J_2\dot q_2}\\
+    \sigma_i(J)&=\sqrt{\lambda_i(JJ^{\mathsf T})}\end{aligned}`,
+  code: ['qdot = np.array([np.cos(alpha), np.sin(alpha)])',
+    'v1, v2 = J[:, 0] * qdot[0], J[:, 1] * qdot[1]',
+    'v_tip = v1 + v2', 'sigma = np.linalg.svd(J, compute_uv=False)'].join('\n'),
   controls: [
-    {key: 'shoulder', label: '어깨각', initial: 32, min: -120, max: 120, step: 1, unit: '°'},
-    {key: 'elbow', label: '팔꿈치각', initial: -90, min: -150, max: 150, step: 1, unit: '°'},
-    {key: 'alpha', label: '관절속도 벡터 방향', initial: 47, min: 0, max: 360, step: 1, unit: '°'},
+    {key:'alpha',label:'관절속도 벡터 방향 α',initial:48,min:0,max:360,step:1,unit:'°'},
+    {key:'elbow',label:'팔꿈치각',initial:-90,min:-150,max:150,step:1,unit:'°'},
+    {key:'shoulder',label:'어깨각',initial:32,min:-120,max:120,step:1,unit:'°'},
   ],
-  motion: {key: 'elbow', from: -110, to: 0, seconds: 5},
+  motions: [
+    {key:'alpha',from:0,to:360,seconds:6,label:'원 따라가기'},
+    {key:'elbow',from:-90,to:0,seconds:3.5,label:'팔 펴기',startAtCurrent:true},
+  ],
   compute({shoulder, elbow, alpha}) {
     const J = planarJacobian(shoulder, elbow);
     const ellipse = velocityEllipse(J);
-    const columns = [multiply(J, [1, 0]), multiply(J, [0, 1])];
-    const velocity = multiply(J, [Math.cos(alpha * radians), Math.sin(alpha * radians)]);
-    const note = ellipse.rank === 1 ? '두 열벡터가 평행해 속도 타원이 선분으로 줄어듭니다. 편 팔의 길이 방향으로는 순간 속도를 만들 수 없습니다.'
-      : '관절속도 크기를 1 rad/s로 고정하고 방향만 바꾸면 화살표 끝이 타원을 그립니다. 장축과 단축의 반길이는 특이값에 1 rad/s를 곱한 값입니다.';
-    return {ellipse, columns, velocity, metrics: [['최대 특이값', `${format(ellipse.major)} m/rad`],
-      ['최소 특이값', `${format(ellipse.minor, 4)} m/rad`], ['자코비안의 계수(rank)', String(ellipse.rank)]], note};
+    const qdot = [Math.cos(alpha*radians), Math.sin(alpha*radians)];
+    const first = multiply(J,[qdot[0],0]);
+    const velocity = multiply(J,qdot);
+    return {J, qdot, first, velocity, ellipse,
+      metrics:[['큰 특이값 σ₁',format(ellipse.major)+' m/rad'],
+        ['작은 특이값 σ₂',format(ellipse.minor,4)+' m/rad'],['독립적인 속도 방향',ellipse.rank+'개']],
+      note:ellipse.rank===1
+        ? '팔을 펴면 두 관절 모두 팔 길이에 수직인 속도를 만듭니다. 입력이 원을 한 바퀴 도는 동안 팔 끝 속도는 한 선분 위를 오갑니다.'
+        : '입력의 크기는 1 rad/s로 일정합니다. 한 바퀴 중 가장 빠른 팔 끝 속도와 가장 느린 속도가 타원의 긴 반지름과 짧은 반지름입니다.'};
   },
   Visual: VelocityVisual,
 };

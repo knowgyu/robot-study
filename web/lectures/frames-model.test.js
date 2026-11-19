@@ -19,6 +19,16 @@ test('reverse homogeneous transform order rotates the translation too', () => {
   assert.equal(compareOrders([.32,0], 90, [0,0]).distance, 0);
 });
 
+test('two ordered motions share a start and carry the translated frame around the base', () => {
+  const at = progress => compareOrders([.32, 0], 90, [.24, 0], progress);
+  withinRoundoff(at(0).tr, at(0).rt);
+  withinRoundoff(at(.5).tr, [0, .32]);
+  withinRoundoff(at(.5).rt, [.56, 0]);
+  withinRoundoff(at(.75).trOrigin, [.12, 0]);
+  withinRoundoff(at(.75).rtOrigin, [.24 / Math.sqrt(2), .24 / Math.sqrt(2)]);
+  withinRoundoff(at(1).rt, [0, .56]);
+});
+
 test('Web FK agrees with independent MuJoCo tip site samples', () => {
   for (const {angles, reference} of Object.values(engineCases)) {
     withinRoundoff(forward(angles).points[2], reference);

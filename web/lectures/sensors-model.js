@@ -1,6 +1,7 @@
 export const ENCODER = Object.freeze({ countsPerRev: 1024, gear: 6, sign: -1, zero: 230 });
 export const DURATION = 6;
 export const DROPOUT_START = 2;
+export const KALMAN_ENCODER = Object.freeze({ rate: 25, sigma: 0.6, countsPerRev: 128 });
 
 export function encodeAngle(angle, { countsPerRev, gear, sign, zero } = ENCODER) {
   return Math.round(zero + sign * gear * countsPerRev * angle / 360);
@@ -61,6 +62,21 @@ export function filterVelocity(samples, rate, cutoff) {
   });
 }
 
+export function angleUpdate(priorAngle, priorVariance, measured, r) {
+  const innovation = measured - priorAngle;
+  const gain = priorVariance / (priorVariance + r);
+  const correction = gain * innovation;
+  return {
+    innovation, gain, correction,
+    angle: priorAngle + correction,
+    variance: priorVariance * (r / (priorVariance + r)),
+  };
+}
+
+export function gaussianDensity(angle, mean, variance) {
+  return Math.exp(-((angle - mean) ** 2) / (2 * variance)) / Math.sqrt(2 * Math.PI * variance);
+}
+
 // P is symmetric. Store its angle, cross and velocity terms explicitly.
 export function kalmanTrace(samples, rate, q, r) {
   const dt = 1 / rate;
@@ -81,19 +97,24 @@ export function kalmanTrace(samples, rate, q, r) {
     let gain = null;
     if (sample.measured !== null) {
       const innovationVariance = p00 + r;
-      const innovation = sample.measured - angle;
-      gain = p00 / innovationVariance;
-      angle += gain * innovation;
-      velocity += p01 / innovationVariance * innovation;
+      const update = angleUpdate(angle, p00, sample.measured, r);
+      gain = update.gain;
+      angle = update.angle;
+      velocity += p01 / innovationVariance * update.innovation;
       p11 -= p01 ** 2 / innovationVariance;
       p01 *= r / innovationVariance;
-      p00 *= r / innovationVariance;
+      p00 = update.variance;
     }
     return {
       ...sample, estimated: angle, estimatedVelocity: velocity,
       priorAngle, priorVariance, p00, p01, p11, gain,
     };
   });
+}
+
+export function captureKalmanSample() {
+  const samples = sampleEncoder(KALMAN_ENCODER);
+  return kalmanTrace(samples, KALMAN_ENCODER.rate, 2500, 1)[2 * KALMAN_ENCODER.rate];
 }
 
 export function rmse(samples, measured, actual, fromTime = 0) {

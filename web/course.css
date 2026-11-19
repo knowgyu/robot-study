@@ -116,6 +116,7 @@
 .timeline-stops button { border:1px solid #43566b; border-radius:.25rem; background:transparent; color:#cbdcec;
   padding:.12rem .4rem; font-size:.7rem; line-height:1.32; }
 .timeline-stops button:hover { background:#26394a; }
+.timeline-stops [aria-current="step"] { color:var(--accent); border-color:#699b91; background:#203938; }
 .signal-chart { display:grid; grid-template-rows:auto minmax(0,1fr); min-height:0; margin:0; padding:.5rem .58rem .1rem; }
 .signal-chart figcaption { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; row-gap:.17rem; column-gap:.84rem; color:#cdd9e8; font-size:.74rem; line-height:1.5; }
 .signal-chart figcaption span { display:inline-flex; align-items:center; gap:.25rem; }
