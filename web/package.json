@@ -1,0 +1,21 @@
+{
+  "name": "robot-study-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build && node build-preview.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.16",
+    "@astryxdesign/theme-neutral": "0.7.16",
+    "@stylexjs/stylex": "0.19.2",
+    "katex": "0.19.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "three": "0.187.0",
+    "vite": "8.3.8",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}
