@@ -1,6 +1,8 @@
 import React from 'react';
 import {format, forward, lower, shoulderHeight, upper} from '../kinematics.js';
 import {add2, compareOrders, engineCases, mapPoint, rotate2} from './frames-model.js';
+import {RobotScene} from '../robot-scene.jsx';
+import {TopTrace} from '../base-turn.jsx';
 
 const blue = '#9ac5ff';
 const rust = '#ffc19f';
@@ -14,8 +16,8 @@ const meters = point => coord(point) + ' m';
 const angleLabel = angle => angle + '°';
 const shoulder = [0, shoulderHeight];
 const radControls = [
-  {key:'lift', label:'어깨각 q₂', initial:35, min:-120, max:120, step:1, unit:'°'},
-  {key:'bend', label:'팔꿈치 상대각 q₃', initial:-65, min:-150, max:150, step:1, unit:'°'},
+  {key:'lift', label:'어깨각 q₁', initial:35, min:-120, max:120, step:1, unit:'°'},
+  {key:'bend', label:'팔꿈치 상대각 q₂', initial:-65, min:-150, max:150, step:1, unit:'°'},
 ];
 
 function Drawing({label, children}) {
@@ -103,19 +105,19 @@ function SingleLink({values, data}) {
   const baselineTip = base(add2(data.origin, localTip));
   const tipLabel = add2(tip, [data.tip[0] > .53 ? -15 : 16, values.angle > 50 ? 7 : -13]);
 
-  return <Drawing label={'링크 좌표 p₁ ' + meters(localTip) + '를 베이스 좌표 p₀ ' + meters(data.tip) + '로 변환'}>
+  return <Drawing label={'링크 좌표 ¹p ' + meters(localTip) + '를 베이스 좌표 ⁰p ' + meters(data.tip) + '로 변환'}>
     <Panel x={12} width={336} title="링크 프레임 {1}">
       <Link from={localZero} to={localPoint} color={blue}/>
       <Axes origin={localZero} length={43} color={blue} names={['x₁','z₁']}/>
       <Dot at={localZero} color={blue} radius={8}/>
       <Dot at={localPoint} color={green} radius={8}/>
       <Caption x={localZero[0]} y={localZero[1] + 29} fill={blue}>O₁</Caption>
-      <Caption x={localPoint[0] + 6} y={localPoint[1] - 13} fill={green}>p₁</Caption>
+      <Caption x={localPoint[0] + 6} y={localPoint[1] - 13} fill={green}>¹p</Caption>
       <Segment from={[localZero[0],121]} to={[localPoint[0],121]} color={muted} opacity={.65}/>
       <Segment from={[localZero[0],116]} to={[localZero[0],126]} color={muted} opacity={.65}/>
       <Segment from={[localPoint[0],116]} to={[localPoint[0],126]} color={muted} opacity={.65}/>
       <Caption x={(localZero[0] + localPoint[0])/2} y={104} textAnchor="middle" size={16}>0.32 m</Caption>
-      <Caption x={35} y={308} fill={green} size={20} fontWeight="700">{'p₁ = ' + meters(localTip)}</Caption>
+      <Caption x={35} y={308} fill={green} size={20} fontWeight="700">{'¹p = ' + meters(localTip)}</Caption>
     </Panel>
     <Arrow from={[360, 180]} to={[393, 180]} color={muted}/>
     <Panel x={407} width={341} title="베이스 프레임 {0}">
@@ -131,10 +133,10 @@ function SingleLink({values, data}) {
       <Dot at={tip} color={green} radius={8}/>
       <Caption x={baseZero[0]} y={baseZero[1] + 24}>O₀</Caption>
       <Caption x={baseOrigin[0] - 10} y={baseOrigin[1] + 22} fill={rust}>O₁</Caption>
-      <Caption x={tipLabel[0]} y={tipLabel[1]} fill={green} textAnchor={data.tip[0] > .53 ? 'end' : 'start'}>p₀</Caption>
+      <Caption x={tipLabel[0]} y={tipLabel[1]} fill={green} textAnchor={data.tip[0] > .53 ? 'end' : 'start'}>⁰p</Caption>
       <Dot at={[638,73]} color={muted} ghost/>
       <Caption x={651} y={79} size={14}>회전 전</Caption>
-      <Caption x={430} y={308} fill={green} size={20} fontWeight="700">{'p₀ = ' + meters(data.tip)}</Caption>
+      <Caption x={430} y={308} fill={green} size={20} fontWeight="700">{'⁰p = ' + meters(data.tip)}</Caption>
     </Panel>
   </Drawing>;
 }
@@ -213,6 +215,13 @@ function OrderComparison({values, data}) {
 
 
 function YawViews({values, data}) {
+  if (values.view === '3d') {
+    const {yaw, lift, bend} = values;
+    return <div className="yaw-scene">
+      <RobotScene q={[yaw,lift,bend]} sweepStart={[0,lift,bend]} lesson="fk" step={2}/>
+      <TopTrace start={[data.r,0,data.z]} tip={data.point} yaw={yaw} reference="0° 기준"/>
+    </div>;
+  }
   const side = project(178, 269, 186);
   const top = project(568, 180, 165);
   const base = side([0,0]);
@@ -252,7 +261,7 @@ function YawViews({values, data}) {
 function EngineComparison({data}) {
   return <Drawing label={'웹 FK ' + meters(data.point) + ', MuJoCo tip site ' + meters(data.reference)}>
     <Panel x={12} width={736} title="베이스와 일치하는 MuJoCo 월드 좌표">
-      <Caption x={35} y={87} size={16}>{'(q₁, q₂, q₃) = (' + data.angles.map(angleLabel).join(', ') + ')'}</Caption>
+      <Caption x={35} y={87} size={16}>{'(ψ, q₁, q₂) = (' + data.angles.map(angleLabel).join(', ') + ')'}</Caption>
       <Caption x={35} y={122} size={15}>계산 경로</Caption>
       {['x₀ (m)', 'y₀ (m)', 'z₀ (m)'].map((axis, i) =>
         <Caption key={axis} x={355 + i * 153} y={122} size={15} textAnchor="middle">{axis}</Caption>)}
@@ -276,6 +285,7 @@ export default [
     title:'링크에서 잰 좌표를 베이스로 옮기기',
     lead:'파란 축은 길이 0.32 m인 링크에 붙어 있습니다. 링크의 각도와 원점 위치를 바꾸면서, 같은 끝점을 두 프레임에서 어떻게 읽는지 비교하세요.',
     figure:'동일한 끝점 p를 두 프레임에서 표현',
+    reading: "왼쪽 위 첨자는 좌표를 읽는 프레임입니다. 링크 좌표 ¹p를 R로 돌린 뒤, 베이스에서 본 링크 원점 ⁰t₁을 더합니다.",
     math:String.raw`\begin{aligned}
      {}^{0}\mathbf p&={}^{0}R_1\,{}^{1}\mathbf p+{}^{0}\mathbf t_1\\
      {}^{0}R_1&=\begin{bmatrix}\cos\theta&-\sin\theta\\
@@ -292,7 +302,7 @@ export default [
       const tip = mapPoint(localTip, angle, origin);
       return {
         origin, tip,
-        metrics:[['링크 끝점 (x₁, z₁)', meters(localTip)], ['베이스 끝점 (x₀, z₀)', meters(tip)]],
+        metrics:[['회전된 링크 벡터 R ¹p', meters(rotate2(localTip, angle))], ['더할 원점 위치 ⁰t₁', meters(origin)]],
         note:'+θ는 x₀에서 z₀ 쪽으로 잽니다. 링크 원점은 베이스 원점에서 위로 0.450 m에 있으며, 주황 벡터가 그 위치를 나타냅니다.',
       };
     },
@@ -301,13 +311,14 @@ export default [
   {
     id:'chain-relative',
     title:'팔꿈치 상대각으로 두 변환 잇기',
-    lead:'팔꿈치 상대각을 고정하고 어깨를 들어 보세요. 팔꿈치의 파란 점선은 위팔의 연장선입니다. 여기에서 아래팔까지 잰 각이 q₃입니다.',
-    figure:'같은 q₃를 상대각과 절대각으로 넣었을 때의 차이',
+    lead:'팔꿈치 상대각을 고정하고 어깨를 들어 보세요. 팔꿈치의 파란 점선은 위팔의 연장선입니다. 여기에서 아래팔까지 잰 각이 q₂입니다.',
+    figure:'같은 q₂를 상대각과 절대각으로 넣었을 때의 차이',
+    reading: "T는 회전과 이동을 한 행렬에 담습니다. 점을 동차좌표로 쓸 때는 마지막 성분에 1을 붙입니다.",
     math:String.raw`\begin{aligned}
       {}^{0}\bar{\mathbf p}&={}^{0}T_1\,{}^{1}T_2\,{}^{2}\bar{\mathbf p}\\
-      \phi_{\text{아래팔}}&=q_2+q_3
+      \phi_{\text{아래팔}}&=q_1+q_2
     \end{aligned}`,
-    code:"q2, q3 = np.deg2rad([lift_deg, elbow_deg])\ne = lambda a: np.array([np.cos(a), np.sin(a)])\np_elbow = np.array([0, .45]) + .32 * e(q2)\np_tip = p_elbow + .27 * e(q2 + q3)",
+    code:"q1, q2 = np.deg2rad([lift_deg, elbow_deg])\ne = lambda a: np.array([np.cos(a), np.sin(a)])\np_elbow = np.array([0, .45]) + .32 * e(q1)\np_tip = p_elbow + .27 * e(q1 + q2)",
     controls:radControls,
     motion:{key:'lift', from:-120, to:120, seconds:8},
     compute({lift, bend}) {
@@ -316,9 +327,9 @@ export default [
       const alternative = mapPoint([lower,0], bend, elbow);
       return {
         elbow, tip, alternative,
-        metrics:[['아래팔 방향 q₂ + q₃', angleLabel(lift+bend)], ['말단 위치 차이', format(Math.hypot(tip[0]-alternative[0],tip[1]-alternative[1])) + ' m']],
+        metrics:[['아래팔 방향 q₁ + q₂', angleLabel(lift+bend)], ['말단 위치 차이', format(Math.hypot(tip[0]-alternative[0],tip[1]-alternative[1])) + ' m']],
         note:lift === 0 ? '어깨각이 0°이면 위팔 연장선과 x₀축이 평행해 두 결과가 겹칩니다.' :
-          'q₃를 절대각으로 넣으면 아래팔에 전달되어야 할 어깨 회전이 빠집니다. 높이 z₀는 어깨보다 0.450 m 아래인 베이스 원점부터 잽니다.',
+          'q₂를 절대각으로 넣으면 아래팔에 전달되어야 할 어깨 회전이 빠집니다. 높이 z₀는 어깨보다 0.450 m 아래인 베이스 원점부터 잽니다.',
       };
     },
     Visual:PlanarChain,
@@ -328,6 +339,7 @@ export default [
     title:'동차변환의 곱 순서 바꾸기',
     lead:'같은 점 p에서 출발해 회전과 평행이동의 순서만 바꿉니다. 회전은 베이스 원점 기준입니다. 두 그림에서 마지막 점의 위치를 비교하세요.',
     figure:'빈 점은 출발점 · 점선은 첫 단계 · 실선은 두 번째 단계',
+    reading: "T는 가로 이동, R은 원점 주위 회전입니다. TR에서는 R이 점에 먼저 작용합니다.",
     math:String.raw`\begin{aligned}
        TR\bar{\mathbf p}&=\begin{bmatrix}R_\theta\mathbf p+\mathbf t\\1\end{bmatrix}\\
        RT\bar{\mathbf p}&=\begin{bmatrix}R_\theta\mathbf p+R_\theta\mathbf t\\1\end{bmatrix}
@@ -351,24 +363,26 @@ export default [
   },
   {
     id:'yaw-world-xyz',
-    title:'팔 평면의 끝점을 베이스의 XYZ로 옮기기',
-    lead:'두 관절의 자세를 둔 채 베이스만 돌려 보세요. 팔과 함께 도는 옆면에서 잰 r, z₀와 베이스에 고정된 윗면에서 잰 x₀, y₀를 비교하세요.',
-    figure:'부호 있는 수평 좌표 r와 베이스 기준 높이 z₀ (m)',
+    title:'베이스 회전과 팔 끝의 공간 좌표',
+    lead:'어깨와 팔꿈치를 고정하고 베이스를 90° 돌립니다. 팔 끝이 그린 원호를 보고, 두 투영도에서 높이와 수평 거리를 비교해 보세요.',
+    figure:'베이스가 돌 때 팔 끝이 그리는 궤적',
+    reading: "ψ는 베이스 회전각입니다. 팔 평면에서 잰 수평 좌표 r은 베이스 뒤쪽으로 뻗으면 음수입니다.",
     math:String.raw`\begin{aligned}
-     {}^{0}\mathbf p&=R_z(q_1)
+     {}^{0}\mathbf p&=R_z(\psi)
        \begin{bmatrix}r\\0\\z_0\end{bmatrix}\\
-     &=(r\cos q_1,\ r\sin q_1,\ z_0)^{\mathsf T}
+     &=(r\cos\psi,\ r\sin\psi,\ z_0)^{\mathsf T}
     \end{aligned}`,
-    code:"q1 = np.deg2rad(yaw_deg)\nx, y = r * np.cos(q1), r * np.sin(q1)\np_base = np.array([x, y, z])",
-    controls:[{key:'yaw',label:'베이스 회전각 q₁',initial:45,min:-180,max:180,step:1,unit:'°'},...radControls],
-    motion:{key:'yaw',from:-180,to:180,seconds:10},
+    code:"yaw = np.deg2rad(yaw_deg)\nx, y = r * np.cos(yaw), r * np.sin(yaw)\np_base = np.array([x, y, z])",
+    controls:[{key:'view',label:'보기',initial:'3d',options:[['3d','3D 로봇과 윗면 궤적'],['views','옆면과 윗면 투영도']]},
+      {key:'yaw',label:'베이스 회전각 ψ',initial:0,min:-180,max:180,step:1,unit:'°'},...radControls],
+    motion:{key:'yaw',from:0,to:90,seconds:4},
     compute({yaw, lift, bend}) {
       const {r, z, points} = forward([yaw,lift,bend]);
       return {
         r,z,point:points[2],elbow:mapPoint([upper,0],lift,shoulder),
         metrics:[['팔 평면 (r, z₀)', meters([r,z])], ['베이스 (x₀, y₀, z₀)', meters(points[2])]],
         note:r < -1e-9 ? 'r이 음수이면 말단은 윗면에서 +r 화살표의 반대쪽에 놓입니다. 베이스 회전으로 z₀는 바뀌지 않습니다.' :
-          '윗면에서 양의 q₁은 x₀에서 y₀ 방향입니다. z₀는 베이스 바닥부터 잰 높이이며 베이스 회전으로 바뀌지 않습니다.',
+          '윗면에서 양의 ψ는 x₀에서 y₀ 방향입니다. z₀는 베이스 바닥부터 잰 높이이며 베이스 회전으로 바뀌지 않습니다.',
       };
     },
     Visual:YawViews,
@@ -378,6 +392,7 @@ export default [
     title:'같은 관절각으로 MuJoCo의 말단 위치 검산하기',
     lead:'웹의 기하학 FK와 원본 로봇 모델의 tip site를 대조합니다. 자세를 골라 보세요. 베이스 뒤쪽 자세에서는 팔 평면의 수평 좌표 r에 어떤 부호가 필요할까요?',
     figure:'MuJoCo 3.13.0의 mj_forward 결과와 웹 FK 비교',
+    reading: "FK와 MuJoCo에 같은 [베이스, 어깨, 팔꿈치] 각도를 넣습니다. eₚ는 두 말단 좌표 사이의 거리입니다.",
     math:String.raw`e_p=\left\|{}^{0}\mathbf p_{\mathrm{FK}}-\mathbf p_{\mathrm{tip}}\right\|_2`,
     code:"data = mujoco.MjData(model)\ndata.qpos[:] = np.deg2rad(q_deg)\nmujoco.mj_forward(model, data)\ntip = data.site('tip').xpos.copy()",
     controls:[{key:'pose',label:'검산할 자세',initial:'oblique',options:[

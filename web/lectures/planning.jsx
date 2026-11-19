@@ -122,6 +122,7 @@ export default [
     id: 'link-obstacle-clearance', title: '어느 링크가 장애물과 닿을까',
     lead: '어깨 기준 (0.44, 0) m에 원형 장애물을 놓았습니다. 팔꿈치를 편 채 어깨를 돌리면서 가장 가까운 링크와 여유 거리의 부호를 보세요.',
     figure: '2R 팔의 캡슐과 원형 장애물',
+    reading: "aᵢ, bᵢ는 링크 중심선의 두 끝점이고 c는 장애물 중심입니다. 가장 가까운 중심선 점은 u를 0과 1 사이로 제한해 찾습니다.",
     math: String.raw`\begin{aligned}
       d_i&=\min_{0\le u\le 1}\|c-[a_i+u(b_i-a_i)]\|\\
       m&=\min_i(d_i-r_{\rm link}-r_{\rm obs})
@@ -150,6 +151,7 @@ export default [
     id: 'configuration-space-obstacle', title: '충돌하는 자세를 관절 공간에 그리기',
     lead: '그림의 점 하나는 어깨각과 팔꿈치각 한 쌍입니다. 양 끝을 이은 선과 팔꿈치를 접고 돌아가는 우회선을 비교하세요.',
     figure: '관절 공간의 충돌 영역과 두 후보 경로',
+    reading: "m(q)는 자세 q에서 가장 좁은 간격입니다. m이 0 이하인 자세를 모으면 관절 공간에서 피해야 할 영역이 됩니다.",
     math: String.raw`\begin{aligned}
       \mathcal{C}_{\rm obs}&=\{q\mid m(q)\le 0\}\\
       m_{\rm sample}&=\min_k m(q_k)
@@ -179,6 +181,7 @@ export default [
     id: 'grid-path-search', title: '격자에서 우회 경로 찾기',
     lead: 'A*가 충돌 없는 이웃을 따라 목표를 찾습니다. 격자 간격을 바꾸고 방문한 자세 수와 경로가 장애물 경계에 얼마나 가까운지 비교하세요.',
     figure: '관절 격자 탐색과 선택된 우회 경로',
+    reading: "g는 출발점부터 쓴 관절 공간 거리입니다. A*는 여기에 목표까지의 직선거리를 더해 다음 탐색 순서를 정합니다.",
     math: String.raw`\begin{aligned}
       f(q)&=g(q)+\|q-q_{\rm goal}\|_2\\
       (q_i,q_j)\text{ 허용}&\iff\min_k m(q_k)>0

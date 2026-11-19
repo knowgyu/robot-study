@@ -123,6 +123,7 @@ export default [
     title: '중력을 버티는 토크',
     lead: '수평에서 빈 팔을 버티던 토크를 35°에서도 그대로 줍니다. 0.4 m 링크 끝에 추를 달면 팔은 어느 쪽으로 움직일까요?',
     figure: '고정 토크와 자세별 중력 보상의 비교',
+    reading: "링크 무게중심까지의 거리는 rℓ, 추까지의 거리는 L입니다. 수평에서 q만큼 들면 두 무게의 모멘트팔이 cos q배가 됩니다.",
     math: String.raw`\tau_g(q)=g(m_\ell r_\ell+m_p L)\cos q`,
     code: 'mujoco.mj_step1(model, data)\ndata.ctrl[0] = data.qfrc_bias[0]\nmujoco.mj_step2(model, data)',
     controls: [
@@ -147,6 +148,7 @@ export default [
     title: 'P 제어에 감쇠 더하기',
     lead: '추 100 g을 달고 0.40초에 목표를 30°로 올립니다. 중력 보상을 켜고 끄면서 P와 PD의 최대각과 4초 오차를 비교해 보세요.',
     figure: '같은 비례 이득에서 P와 PD의 응답',
+    reading: "τff가 중력을 보상합니다. P항은 각도 오차에, D항은 현재 각속도에 비례합니다. 제어기에는 각도를 rad로 넣습니다.",
     math: String.raw`\tau_c=\tau_{\mathrm{ff}}+K_p(q_d-q)-K_d\dot q`,
     code: 'error = q_goal - q\ntau_ff = bias if gravity_on else 0.0\ncmd = tau_ff + 4.0 * error - kd * speed\ntau = np.clip(cmd, -2.0, 2.0)',
     controls: [
@@ -172,6 +174,7 @@ export default [
     title: '토크 포화와 적분 누적',
     lead: '두 PID 모두 추 150 g과 중력 보상을 사용합니다. 0.72초에 목표가 55°에서 15°로 내려갈 때, 두 모터 토크의 방향을 비교해 보세요.',
     figure: '적분 제한 유무에 따른 각도와 모터 토크',
+    reading: "I는 각도 오차의 시간 적분입니다. 그래프에서 요구 토크 τc와 모터가 실제로 낸 토크 τa 사이의 틈을 보세요.",
     math: String.raw`\begin{aligned}\tau_c &= \tau_g+K_pe-K_d\dot q+K_i I\\ \tau_a&=\operatorname{clip}(\tau_c,-2,2)\end{aligned}`,
     code: 'saturated = (cmd >= 2 and e > 0)\nsaturated |= (cmd <= -2 and e < 0)\nif not saturated:\n    integral += e * dt',
     controls: [
@@ -195,6 +198,7 @@ export default [
     title: '정착 시간과 오버슈트 조율',
     lead: '추 100 g과 중력 보상을 고정합니다. Kₚ와 Kd를 바꾸면서 30°를 얼마나 지나치는지, 목표의 ±1° 범위에 언제 머무는지 비교해 보세요.',
     figure: '선택한 PD 이득과 기준 이득의 계단 응답',
+    reading: "오버슈트는 계단 입력 뒤 실제각이 목표각을 넘어선 최대량입니다. 이 그래프의 목표각은 0.4초부터 30°입니다.",
     math: String.raw`\max_{t\ge t_0}\bigl(0,q(t)-q_d\bigr),\quad t_0=0.40\,\mathrm{s}`,
     code: 'error = goal_deg - angle_deg[step:]\novershoot = max(0.0, -error.min())\noutside = np.flatnonzero(abs(error) > 1)',
     controls: [

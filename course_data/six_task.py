@@ -34,6 +34,14 @@ LIMITS = np.array([[-2.7, 2.7], [-1.7, 1.15], [0.12, 2.65],
 RADII = [0.03, 0.029, 0.024, 0.027, 0.022, 0.018]
 LINK_GEOMS = ["base_link", "upper_link", "fore_link", "wrist_shell",
               "tool_stem", "tool_tip", "left_finger", "right_finger"]
+# The forearm ends at the wrist center, also the start of the tool stem.
+# Test the distal tip and fingers against the forearm even though their
+# housings connect through that intentional overlap.
+SELF_PAIRS = (
+    [("base_link", geom) for geom in LINK_GEOMS[2:]]
+    + [("upper_link", geom) for geom in LINK_GEOMS[3:]]
+    + [("fore_link", geom) for geom in LINK_GEOMS[5:]]
+)
 
 
 def make_model():
@@ -103,6 +111,13 @@ MODEL = make_model()
 TCP = MODEL.site("tcp").id
 BOX = MODEL.geom("obstacle").id
 ARM_GEOMS = [MODEL.geom(name).id for name in LINK_GEOMS]
+SELF_GEOMS = [(MODEL.geom(first).id, MODEL.geom(second).id, f"{first} / {second}")
+              for first, second in SELF_PAIRS]
+FLOOR_GEOMS = np.array(ARM_GEOMS[1:])
+FLOOR_RADII = MODEL.geom_size[FLOOR_GEOMS, 0]
+# The half-length is zero for a sphere. It is measured along local Z for a capsule.
+FLOOR_HALF_LENGTHS = np.where(MODEL.geom_type[FLOOR_GEOMS] == mj.mjtGeom.mjGEOM_CAPSULE,
+                              MODEL.geom_size[FLOOR_GEOMS, 1], 0)
 J_POS = np.zeros((3, MODEL.nv))
 J_ROT = np.zeros((3, MODEL.nv))
 
@@ -157,6 +172,21 @@ def arm_clearance(data):
     distances = [mj.mj_geomDistance(MODEL, data, geom, BOX, 1.0, None) for geom in ARM_GEOMS]
     index = int(np.argmin(distances))
     return distances[index], LINK_GEOMS[index]
+
+
+def self_clearance(data):
+    return min((mj.mj_geomDistance(MODEL, data, first, second, 2.0, None), pair)
+               for first, second, pair in SELF_GEOMS)
+
+
+def floor_clearance(data):
+    # The world Z component of local Z is row 3, column 3 of geom_xmat.
+    # Subtracting the downward capsule-axis projection and radius gives the
+    # lowest point of each geom above the reference plane at world Z = 0.
+    distances = (data.geom_xpos[FLOOR_GEOMS, 2] - FLOOR_RADII
+                 - FLOOR_HALF_LENGTHS * np.abs(data.geom_xmat[FLOOR_GEOMS, 8]))
+    index = np.argmin(distances)
+    return distances[index], LINK_GEOMS[index + 1]
 
 
 def box_sdf(point):
@@ -243,6 +273,7 @@ def evaluate(segments, run_simulation, carry_object=False):
     minimum_plan = (np.inf, 0, None, "")
     minimum_actual = (np.inf, 0, None, "")
     minimum_actual_arm = (np.inf, 0, None, "")
+    model_minima = {}
     minimum_cargo = np.inf
     minimum_plan_cargo = np.inf
     first_plan_collision = None
@@ -257,6 +288,12 @@ def evaluate(segments, run_simulation, carry_object=False):
     prior_desired_q = None
     prior_ctrl = None
     prior_target = None
+
+    def record(kind, candidate, at_tick, phase):
+        distance, geom = candidate
+        if kind not in model_minima or distance < model_minima[kind][0]:
+            model_minima[kind] = (distance, at_tick, geom, phase)
+
     for tick, phase, target, opening in trajectory(segments):
         ik_pos, ik_rot, iterations = solve_pose(ik, target, opening)
         reference_velocity = (ik.qpos[:6] - prior_desired_q) / DT if tick else np.zeros(6)
@@ -264,6 +301,8 @@ def evaluate(segments, run_simulation, carry_object=False):
         max_ik_rot = max(max_ik_rot, ik_rot)
         max_ik_iteration = max(max_ik_iteration, iterations)
         plan_distance, plan_geom = arm_clearance(ik)
+        record("PlanSelf", self_clearance(ik), tick, phase)
+        plan_floor = floor_clearance(ik)
         if plan_distance < minimum_plan[0]:
             minimum_plan = (plan_distance, tick, plan_geom, phase)
         if plan_distance <= 0:
@@ -284,6 +323,8 @@ def evaluate(segments, run_simulation, carry_object=False):
                 mj.mj_forward(MODEL, sim)
             actual_distance, actual_geom = arm_clearance(sim)
             actual_arm_distance = actual_distance
+            record("ActualSelf", self_clearance(sim), tick, phase)
+            actual_floor = floor_clearance(sim)
             if actual_arm_distance < minimum_actual_arm[0]:
                 minimum_actual_arm = (actual_arm_distance, tick, actual_geom, phase)
             # The obstacle and the arm/gripper are the only contact-enabled pair.
@@ -314,6 +355,12 @@ def evaluate(segments, run_simulation, carry_object=False):
                     prior_target + REST_OFFSET, target + REST_OFFSET
                 )
                 minimum_plan_cargo = min(minimum_plan_cargo, plan_cargo_distance)
+                # The enclosing cargo sphere also bounds every orientation of
+                # the cube vertically along the interpolated center segment.
+                actual_floor = min(actual_floor, (min(previous_center[2], held_center[2])
+                                                   - CARGO_RADIUS, "cargo_swept_sphere"))
+                plan_floor = min(plan_floor, (min(prior_target[2], target[2])
+                                               + REST_OFFSET[2] - CARGO_RADIUS, "cargo_swept_sphere"))
                 if cargo_distance < actual_distance:
                     actual_distance, actual_geom = cargo_distance, "cargo_swept_sphere"
             displayed_clearance = actual_distance
@@ -333,6 +380,8 @@ def evaluate(segments, run_simulation, carry_object=False):
             actual_torque = np.clip(torque, -30, 30)
             max_torque = max(max_torque, np.max(np.abs(actual_torque)))
             prior_ctrl = np.r_[actual_torque, jaw_displacement(opening), jaw_displacement(opening)]
+            record("ActualFloor", actual_floor, tick, phase)
+        record("PlanFloor", plan_floor, tick, phase)
         if phase not in phase_metrics:
             phase_metrics[phase] = {"startTimeS": rounded(tick * DT),
                                     "minClearanceM": float(displayed_clearance)}
@@ -380,6 +429,9 @@ def evaluate(segments, run_simulation, carry_object=False):
         "maxIkIterations": max_ik_iteration,
         "phases": phase_metrics,
     }
+    for kind, minimum in model_minima.items():
+        metrics[f"min{kind}ClearanceM"] = rounded(minimum[0])
+        metrics[f"{kind[0].lower() + kind[1:]}Witness"] = witness(minimum)
     if run_simulation:
         metrics.update(minActualClearanceM=rounded(minimum_actual[0]),
                        actualWitness=witness(minimum_actual),
@@ -406,6 +458,20 @@ def evaluate(segments, run_simulation, carry_object=False):
 
 
 def main():
+    probe = mj.MjData(MODEL)
+    probe.qpos[:6] = [0, 0, 2.6, 0, 1.5, 0]
+    assert joint_margin(probe.qpos[:6]) > 0
+    mj.mj_kinematics(MODEL, probe)
+    probe_distance, probe_pair = self_clearance(probe)
+    assert probe_pair == "base_link / tool_stem" and probe_distance < -.01
+    self_probe = {"qRad": rounded(probe.qpos[:6]), "clearanceM": rounded(probe_distance),
+                  "entity": probe_pair}
+    # A downward pose that stays within the joint limits crosses world Z = 0.
+    probe.qpos[:6] = [0, 1.1, .2, 0, 0, 0]
+    assert joint_margin(probe.qpos[:6]) > 0
+    mj.mj_kinematics(MODEL, probe)
+    assert floor_clearance(probe)[0] < -.01
+
     direct = evaluate(DIRECT, False)
     detour = evaluate(DETOUR, True)
     pick_place = evaluate(PICK_PLACE, True, carry_object=True)
@@ -413,6 +479,10 @@ def main():
     assert all(frame["actual"] is None for frame in direct["frames"])
     assert direct["frames"][0]["planClearanceM"] > .010
     assert direct["frames"][-1]["planClearanceM"] > .010
+    for replay in [direct, detour, pick_place]:
+        metrics = replay["metrics"]
+        assert metrics["minPlanSelfClearanceM"] > 0, metrics
+        assert metrics["minPlanFloorClearanceM"] > 0, metrics
     for replay in [detour, pick_place]:
         metrics = replay["metrics"]
         assert replay["valid"], metrics
@@ -421,6 +491,8 @@ def main():
         assert metrics["minJointMarginRad"] > .015, metrics
         assert metrics["minActualClearanceM"] > .010, metrics
         assert metrics["minPlanClearanceM"] > .010, metrics
+        assert metrics["minActualSelfClearanceM"] > 0, metrics
+        assert metrics["minActualFloorClearanceM"] > 0, metrics
         assert metrics["contactSamples"] == 0, metrics
         assert metrics["maxAppliedTorqueNm"] < 30, metrics
     for index in [0, -1]:
@@ -453,7 +525,16 @@ def main():
                        "minimumClearanceBoundM": .010, "minimumJointMarginRad": .015,
                        "cargoPlacementBoundM": .010, "collisionSampleDtS": DT,
                        "attachCenterBoundM": .005, "attachJawOpeningBoundM": .008,
-                       "clearanceScope": "Named obstacle vs arm and gripper geoms at each tick, plus conservative cargo sphere swept along linear center interpolation between ticks while carried. Positive capsule/box distance is clearance and a negative distance is penetration. No self-collision or ground checks.",
+                       "clearanceScope": "Named obstacle vs arm and gripper geoms at each tick, plus conservative cargo sphere swept along linear center interpolation between ticks while carried. Positive capsule/box distance is clearance and a negative distance is penetration.",
+                       "selfCollisionPairs": SELF_PAIRS,
+                       "selfCollisionOmissions": "The base/upper and upper/fore links meet at their joints. The wrist shell and stem start at the forearm tip. Internal pairs among shell, stem, tip and jaws are fixed or vary only with jaw opening. Gripper-to-cargo contact is intentional under the attachment model. No robot-to-cargo pinch/contact test is performed.",
+                       "selfCollisionProbe": self_probe,
+                       # Jaw slide positions are nonnegative, so the minimum
+                       # lateral center offset is 32 mm. Subtract each pair's
+                       # capsule/sphere radii for the model-defined gap.
+                       "internalClearanceBoundsM": {"toolStemToFinger": .004, "toolTipToFinger": .008,
+                                                    "betweenFingers": CLOSED},
+                       "floorScope": "Reference plane world Z = 0; checked against every robot geom except the fixed base link plus the enclosing sphere of the carried object. Robot checks are sampled, and the cargo uses linear center interpolation. The plane is a geometric query and is not a dynamics contact geom.",
                        "attachmentModel": "Tool-frame pose is captured at attach and held rigidly until release. Cargo mass, friction and free-body dynamics are omitted. The object stays at its release pose.",
                        "controlLaw": "Joint-space torque PD plus MuJoCo bias and viscous damping feedforward. Each torque is clamped to ±30 N·m. MuJoCo position actuators drive the jaws."},
         "scenarios": {"direct": direct, "detour": detour, "pickPlace": pick_place},

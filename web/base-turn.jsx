@@ -11,7 +11,7 @@ const predictions = ['높아진다', '그대로다', '낮아진다'];
 const endYaw = 90;
 const durationMs = 2400;
 
-function TopTrace({start, tip, yaw}) {
+export function TopTrace({start, tip, yaw, reference = '출발'}) {
   // Keep the same scale throughout each rotation, including poses that reach behind the base.
   const r = start[0];
   const scale = 48 / Math.max(0.05, Math.abs(r));
@@ -34,7 +34,7 @@ function TopTrace({start, tip, yaw}) {
       <circle className="trace-start" cx={startX} cy={origin} r="5" />
       <circle className="trace-tip" cx={x} cy={y} r="3.5" />
     </svg>
-    <div className="trace-key"><span>출발</span><span>현재</span></div>
+    <div className="trace-key"><span>{reference}</span><span>현재</span></div>
   </figure>;
 }
 

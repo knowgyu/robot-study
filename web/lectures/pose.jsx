@@ -226,6 +226,7 @@ export default [
     title: '고정축 회전과 이동축 회전',
     lead: '처음에는 두 프레임을 베이스 z축으로 돌립니다. 같은 각도로 두 번째 회전을 가했을 때, 첫 회전 뒤의 y축과 베이스 y축 중 어느 축을 쓰는지 그림에서 비교해 보세요.',
     figure: '두 프레임의 두 번째 회전축',
+    reading: "회전행렬의 세 열은 베이스에서 본 로컬 x, y, z축입니다. 두 번째 회전행렬을 곱하는 순서에 따라 회전축이 달라집니다.",
     math: String.raw`\begin{aligned}R_{\rm local}&=R_z(\alpha)R_y(\beta)\\R_{\rm fixed}&=R_y(\beta)R_z(\alpha)\end{aligned}`,
     code: 'R1 = Rz(yaw)\nR_local = R1 @ Ry(pitch)\nR_fixed = Ry(pitch) @ R1',
     controls: [
@@ -250,6 +251,7 @@ export default [
     title: '상대회전에서 자세 오차 구하기',
     lead: '현재 +179°, 목표 −179°는 그림에서 거의 겹칩니다. 목표각을 바꾸면서 각도 표기의 차와 TCP가 실제로 돌아야 하는 각도를 비교해 보세요.',
     figure: '각도 표기 경계와 최단 회전',
+    reading: "R의 전치는 현재 회전을 되돌립니다. Log와 ∨를 적용한 회전벡터의 방향은 회전축, 길이는 회전각(rad)입니다.",
     math: String.raw`R_e=R_dR^\mathsf{T},\quad e_R=\operatorname{Log}(R_e)^\vee`,
     code: 'from scipy.spatial.transform import Rotation\nRe = Rd @ R.T\ne_R = Rotation.from_matrix(Re).as_rotvec()',
     controls: [
@@ -275,6 +277,7 @@ export default [
     title: 'TCP 기하 자코비안의 한 열 읽기',
     lead: '관절 하나만 1 rad/s로 돌리면 TCP는 순간적으로 어느 방향으로 움직일까요? J6을 고르고 손목 중심부터 공구 끝점(TCP)까지의 거리를 바꿔 보세요.',
     figure: '관절 축과 레버암이 만드는 TCP 속도',
+    reading: "aᵢ는 베이스에서 본 관절축의 단위벡터입니다. 축 위의 점 oᵢ에서 TCP까지 그은 rᵢ와 외적하면 선속도 항이 나옵니다.",
     math: String.raw`r_i=p_{\rm TCP}-o_i,\quad J_i=\begin{bmatrix}a_i\times r_i\\a_i\end{bmatrix}`,
     code: 'r = p_tcp - o_i\nJ_i = np.r_[np.cross(a_i, r), a_i]',
     controls: [
@@ -300,6 +303,7 @@ export default [
     title: '감쇠 최소제곱으로 6축 자세 맞추기',
     lead: '앞 장의 6R 모델로 같은 목표 자세를 맞춥니다. 반복을 끝까지 옮긴 뒤 초기 자세를 바꾸고, TCP 오차와 팔꿈치각 J3를 비교해 보세요.',
     figure: '초기 관절각에서 목표 TCP까지의 반복',
+    reading: "위치 오차(m)와 회전 오차(rad)를 함께 줄이기 위해 환산 길이 ℓ을 씁니다. ℓ을 키우면 같은 회전 오차가 목적함수에서 더 큰 비중을 차지합니다.",
     math: String.raw`\begin{aligned}
       \tilde e&=[e_p;\,\ell e_R],\quad \tilde J=[J_v;\,\ell J_\omega]\\
       (\tilde J^\mathsf{T}\tilde J+\lambda^2I)\Delta q&=\tilde J^\mathsf{T}\tilde e

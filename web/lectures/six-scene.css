@@ -1,0 +1,55 @@
+.six-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  background: #141d2b;
+  color: #e2edf9;
+}
+.six-viewport, .six-projection { position: absolute; inset: 0; width: 100%; height: 100%; }
+.six-viewport canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.six-viewport canvas:active { cursor: grabbing; }
+.six-stage, .six-scene-footer {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  pointer-events: none;
+}
+.six-stage { top: .7rem; left: .75rem; }
+.six-stage strong, .six-axes, .six-fallback, .six-legend, .six-scene-footer button {
+  padding: .28rem .48rem;
+  border-radius: .35rem;
+  background: #101826e8;
+  white-space: nowrap;
+  font-size: .8rem;
+  line-height: 1.3;
+}
+.six-axes { display: inline-flex; gap: .32rem; align-items: center; font-weight: 650; }
+.six-axes b { font-weight: 500; color: #c2cee0; }
+.six-scene-footer { bottom: .68rem; left: .75rem; right: .75rem; justify-content: space-between; }
+.six-scene-footer button { pointer-events: auto; color: inherit; border: 1px solid #536b87; cursor: pointer; }
+.six-scene-footer button:hover { border-color: #9ac5ff; }
+.six-legend { display: flex; gap: .7rem; flex-wrap: wrap; }
+.six-legend:empty { visibility: hidden; }
+.six-legend span { display: inline-flex; align-items: center; gap: .26rem; }
+.six-legend i { width: .95rem; border-top: 2px dashed var(--trace); }
+.six-legend i.solid { border-top-style: solid; }
+.six-checks {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  box-sizing: border-box;
+}
+.six-checks table { width: 100%; border-collapse: collapse; font-size: clamp(.9rem, 1.25vw, 1.12rem); }
+.six-checks :is(th,td) { border-bottom: 1px solid #35465d; padding: .5rem .6rem; text-align: right; }
+.six-checks th:first-child { text-align: left; }
+.six-checks thead th { color: #9ac5ff; font-weight: 700; }
+.six-checks tbody th { font-weight: 500; }
+.six-checks td { font-variant-numeric: tabular-nums; }
+.six-checks .negative { color: #ffc19f; }
+.six-checks .positive { color: #8be9cb; }

@@ -90,6 +90,7 @@ const geometry = {
   title: '평면 역기구학과 두 팔꿈치 해',
   lead: '점선은 어깨에서 목표까지의 거리입니다. 목표를 어깨 쪽으로 당기면서 두 자세가 언제 관절 한계를 넘고 언제 사라지는지 확인하세요.',
   figure: '기하학적 작업영역과 팔꿈치 해',
+  reading: "d는 어깨에서 목표까지의 거리, h는 어깨 높이입니다. 두 링크와 d가 만드는 삼각형에서 팔꿈치각 q₂를 먼저 구합니다.",
   math: String.raw`\begin{aligned}q_2 &= \pm\arccos\frac{d^2-l_1^2-l_2^2}{2l_1l_2}\\ q_1 &= \operatorname{atan2}(z-h,r)-\operatorname{atan2}(l_2\sin q_2,l_1+l_2\cos q_2)\end{aligned}`,
   code: [
     'd = np.hypot(r, z - h)',
@@ -147,7 +148,8 @@ const spatial = {
   title: '3축 위치 역기구학과 베이스각',
   lead: '목표의 수평 투영으로 베이스각을 정한 뒤 수직 단면에서 어깨와 팔꿈치각을 풉니다. 두 베이스 방향을 바꿔 보고, 목표를 회전축 위로 옮겨 보세요.',
   figure: '수평 투영으로 정한 베이스 방향과 팔의 수직 단면',
-  math: String.raw`\begin{aligned}\rho&=\sqrt{x^2+y^2},\quad \phi=\operatorname{atan2}(y,x)\quad(\rho>0)\\ (q_0,r)&=(\phi,\rho)\quad\text{or}\quad(\phi+\pi,-\rho)\end{aligned}`,
+  reading: "φ는 목표점의 방위각입니다. 베이스각 ψ를 반 바퀴 돌려도 r의 부호를 바꾸면 같은 점을 가리킵니다.",
+  math: String.raw`\begin{aligned}\rho&=\sqrt{x^2+y^2},\quad \phi=\operatorname{atan2}(y,x)\quad(\rho>0)\\ (\psi,r)&=(\phi,\rho)\quad\text{or}\quad(\phi+\pi,-\rho)\end{aligned}`,
   code: [
     'rho = np.hypot(x, y)',
     'phi = np.arctan2(y, x) if rho > 0 else 0',
@@ -185,7 +187,7 @@ function VelocityVisual({data}) {
   const map = plane(358, 176, 210);
   const pixels = 210;
   const center = map(0, 0);
-  return <svg viewBox="0 0 730 360" style={svgStyle} role="img" aria-label="야코비안 열벡터와 단위 관절속도의 말단 속도 타원">
+  return <svg viewBox="0 0 730 360" style={svgStyle} role="img" aria-label="자코비안 열벡터와 단위 관절속도의 말단 속도 타원">
     <defs>{[blue, green, rust].map((color, i) =>
       <marker key={color} id={`velocity-${i}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
         <path d="M 0 0 L 10 5 L 0 10 Z" fill={color}/>
@@ -210,9 +212,10 @@ function VelocityVisual({data}) {
 
 const differential = {
   id: 'ik-velocity-jacobian',
-  title: '야코비안과 속도 타원',
+  title: '자코비안과 속도 타원',
   lead: '파란색과 초록색 화살표는 각 관절만 1 rad/s로 움직였을 때의 팔 끝 속도입니다. 팔꿈치각을 0°로 줄이면 두 화살표를 조합해 어느 방향으로 움직일 수 있나요?',
   figure: '단위 관절속도 벡터가 만드는 말단 속도',
+  reading: "J의 각 열은 한 관절만 1 rad/s로 돌릴 때의 말단 속도입니다. 두 열의 선형결합으로 가능한 속도가 정해집니다.",
   math: String.raw`\begin{aligned}\dot{\mathbf p}&=J\dot{\mathbf q},\quad J=[\partial_{q_1}\mathbf p\;\;\partial_{q_2}\mathbf p]\\ \sigma_i(J)&=\sqrt{\lambda_i(JJ^{\mathsf T})}\end{aligned}`,
   code: ['sigma = np.linalg.svd(J, compute_uv=False)',
     'qdot = np.array([np.cos(alpha), np.sin(alpha)])', 'pdot = J @ qdot'].join('\n'),
@@ -230,7 +233,7 @@ const differential = {
     const note = ellipse.rank === 1 ? '두 열벡터가 평행해 속도 타원이 선분으로 줄어듭니다. 편 팔의 길이 방향으로는 순간 속도를 만들 수 없습니다.'
       : '관절속도 크기를 1 rad/s로 고정하고 방향만 바꾸면 화살표 끝이 타원을 그립니다. 장축과 단축의 반길이는 특이값에 1 rad/s를 곱한 값입니다.';
     return {ellipse, columns, velocity, metrics: [['최대 특이값', `${format(ellipse.major)} m/rad`],
-      ['최소 특이값', `${format(ellipse.minor, 4)} m/rad`], ['야코비안 랭크', String(ellipse.rank)]], note};
+      ['최소 특이값', `${format(ellipse.minor, 4)} m/rad`], ['자코비안의 계수(rank)', String(ellipse.rank)]], note};
   },
   Visual: VelocityVisual,
 };
@@ -273,6 +276,7 @@ const damped = {
   title: '감쇠 최소제곱으로 푸는 역기구학',
   lead: '반복 눈금을 움직여 팔이 목표에 접근하는 과정을 보세요. 거의 편 초기 자세에서 감쇠를 높이면 첫 관절 갱신량과 남은 위치 오차가 어떻게 달라지나요?',
   figure: '초기 자세에서 시작한 팔 끝 궤적과 반복 오차',
+  reading: "현재점 p에서 목표 위치 쪽으로 한 번 이동할 관절각 Δq를 풉니다. 감쇠 λ가 클수록 작은 특이값 방향의 갱신을 줄입니다.",
   math: String.raw`\begin{aligned}\Delta\mathbf q&=J^{\mathsf T}(JJ^{\mathsf T}+\lambda^2I)^{-1}(\mathbf p_d-\mathbf p)\\\mathbf q_{k+1}&=\mathbf q_k+\Delta\mathbf q\end{aligned}`,
   code: [
     'J = jacobian(q)',
@@ -294,7 +298,7 @@ const damped = {
     const state = history[k];
     const notes = {
       converged: '위치 오차가 허용값 0.5 mm 이내여서 반복을 마쳤습니다.',
-      stationary: '남은 오차가 야코비안 열벡터와 거의 수직이라 자세가 더는 움직이지 않습니다.',
+      stationary: '남은 오차가 자코비안 열벡터와 거의 수직이라 자세가 더는 움직이지 않습니다.',
       limit: '30회 안에 허용 오차에 들어오지 못했습니다. 도달 범위와 초기 자세도 결과에 영향을 줍니다.',
       running: '감쇠를 키우면 작은 특이값 방향의 갱신이 억제되어 자세 변화가 작아지고 잔차가 느리게 줄 수 있습니다.',
     };

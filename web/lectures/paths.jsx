@@ -83,6 +83,7 @@ export default [
     id: 'joint-cartesian-path', title: '관절의 직선과 공구의 직선',
     lead: '두 경로는 같은 자세에서 시작하고 끝납니다. 중간에서 멈추고, 어깨와 팔꿈치 각도를 선형으로 바꾼 경로가 작업 평면에서도 직선인지 확인하세요.',
     figure: '어깨 기준 작업 평면의 팔 끝 경로',
+    reading: "s는 0에서 1까지의 경로 진행률입니다. q는 관절각 쌍, p는 어깨 기준 팔 끝 위치입니다.",
     math: String.raw`\begin{aligned}q_J(s)&=(1-s)q_A+s q_B\\p_J(s)&=\operatorname{FK}(q_J(s))\\p_C(s)&=(1-s)p_A+s p_B\end{aligned}`,
     code: 'q_joint = (1 - s) * q_start + s * q_end\np_joint = fk(q_joint)\np_cart = (1 - s) * p_start + s * p_end\nq_cart = ik(p_cart, elbow_sign=1)',
     controls: [
@@ -111,6 +112,7 @@ export default [
     id: 'quintic-time-scaling', title: '같은 회전에 다른 이동 시간',
     lead: '어깨를 0°에서 90°까지 돌립니다. 이동 시간을 줄이면 속도와 가속도 중 어느 한계에 먼저 닿는지 바꿔 보세요.',
     figure: '5차 시간 스케일링과 관절 한계',
+    reading: "T는 이동 시간입니다. 이 5차식은 출발점과 도착점에서 속도와 가속도를 모두 0으로 맞춥니다.",
     math: String.raw`\begin{aligned}u&=t/T,\quad s(u)=10u^3-15u^4+6u^5\\\dot q&=\Delta q\,s'(u)/T,\quad \ddot q=\Delta q\,s''(u)/T^2\end{aligned}`,
     code: 'u = t / T\nq = dq * (10*u**3 - 15*u**4 + 6*u**5)\nqd = dq * 30*u**2 * (1-u)**2 / T\nqdd = dq * 60*u*(1-u)*(1-2*u) / T**2',
     controls: [
@@ -138,6 +140,7 @@ export default [
     id: 'via-point-continuity', title: '경유점 앞뒤의 속도',
     lead: '어깨가 2초에 35°를 지나 4초에 90°에 도착합니다. 2초 부근에서 각도와 속도를 번갈아 보며 두 연결 방식의 차이를 찾으세요.',
     figure: '같은 경유각을 지나는 두 시간 배치',
+    reading: "2⁻와 2⁺는 경유 시각에 왼쪽과 오른쪽에서 다가간 값입니다. 양쪽 기울기가 같아야 속도가 이어집니다.",
     math: String.raw`\begin{aligned}\dot q_{\rm lin}(2^-)&=17.5\ ^\circ/\mathrm{s},\quad \dot q_{\rm lin}(2^+)=27.5\ ^\circ/\mathrm{s}\\\dot q_{\rm quintic}(2^-)&=\dot q_{\rm quintic}(2^+)=0\end{aligned}`,
     code: 'q0, dq, t0 = (0, 35, 0) if t < 2 else (35, 55, 2)\nu = (t - t0) / 2\nq_lin = q0 + dq * u\nq_stop = q0 + dq * (10*u**3 - 15*u**4 + 6*u**5)',
     controls: [

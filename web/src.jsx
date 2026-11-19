@@ -1,14 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {createRoot} from 'react-dom/client';
-import {Theme} from '@astryxdesign/core/theme';
-import {neutralTheme} from '@astryxdesign/theme-neutral/built';
 import {Button} from '@astryxdesign/core/Button';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
-import '@astryxdesign/core/reset.css';
-import '@astryxdesign/core/astryx.css';
-import '@astryxdesign/theme-neutral/theme.css';
-import 'katex/dist/katex.min.css';
-import './style.css';
 import {ArmDiagram} from './diagrams.jsx';
 import {BaseTurn} from './base-turn.jsx';
 import {AngleField, Choice, Equation} from './lesson-controls.jsx';
@@ -208,7 +200,7 @@ function go(lesson, step) {
   window.location.hash = lesson + '-' + (step + 1);
 }
 
-function App() {
+export default function Prototype() {
   const [{lesson, step}, setRoute] = useState(routeFromHash);
   const headingRef = useRef(null);
   const focusOnChange = useRef(false);
@@ -233,7 +225,7 @@ function App() {
   return <>
     <header className="site-head">
       <div className="head-wrap">
-        <div className="wordmark"><span className="brand-mark" aria-hidden="true">∿</span> 로봇 실습</div>
+        <a className="wordmark" href="#lesson/link-to-base"><span className="brand-mark" aria-hidden="true">↗</span> 강의로 돌아가기</a>
         <nav aria-label="단원 선택">
           <Choice label="단원" value={lesson} options={ [['fk','01 순기구학'],['ik','02 역기구학']] } onChange={value=>go(value,0)} />
         </nav>
@@ -251,5 +243,3 @@ function App() {
     </main>
   </>;
 }
-
-createRoot(document.getElementById('root')).render(<Theme theme={neutralTheme} mode="dark"><App/></Theme>);

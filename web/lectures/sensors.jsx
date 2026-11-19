@@ -46,6 +46,7 @@ const calibration = {
   title: '엔코더 카운트를 관절각으로 바꾸기',
   lead: '모터축에 붙은 모의 엔코더는 한 바퀴에 1024카운트를 읽습니다. 지그의 0°에서 영점을 맞춘 뒤 양쪽 자세를 움직여 부호와 감속비를 확인하세요.',
   figure: '지그 기준각과 엔코더 환산각',
+  reading: "C는 모터 한 바퀴의 카운트 수, G는 감속비입니다. 영점 n₀를 빼고 축 방향 s를 맞추면 출력축 각도를 얻습니다.",
   math: String.raw`\theta = \frac{360^\circ\,s(n-n_0)}{C G},\quad G=\left|\frac{\omega_\mathrm{motor}}{\omega_\mathrm{joint}}\right|`,
   code: 'def joint_deg(n, n0, sign, cpr, gear):\n    return 360 * sign * (n - n0) / (cpr * gear)',
   controls: [
@@ -86,6 +87,7 @@ const backlash = {
   title: '방향을 바꿀 때 출력축이 멈추는 이유',
   lead: '모터축의 회전각을 감속비로 나눠 출력축 기준으로 표시했습니다. 2초에서 방향을 바꿀 때 유격을 늘려 보세요. 모터와 출력축은 언제 다시 함께 움직일까요?',
   figure: '회전 방향 전환 전후의 모터축과 출력축',
+  reading: "u는 모터각을 출력축으로 환산한 값입니다. 직전 출력각 θ가 유격 범위 안에 있으면 출력축은 그 자리에 머뭅니다.",
   math: String.raw`\theta_k=\operatorname{clip}\!\left(\theta_{k-1},u_k-\tfrac{b}{2},u_k+\tfrac{b}{2}\right)`,
   code: 'u = motor_deg / gear\nlo, hi = u - width / 2, u + width / 2\noutput = np.clip(previous_output, lo, hi)',
   controls: [timeControl(2.44), number('width', '맞물림 양쪽 사이 유격 b', 5, 0, 14, 0.5, '°')],
@@ -117,6 +119,7 @@ const velocity = {
   title: '엔코더 차분과 속도 필터',
   lead: '사인파를 따라 움직이는 관절에서 모의 엔코더의 표본 두 개로 속도를 구합니다. 분해능이나 측정 잡음을 바꾼 뒤 필터 차단주파수를 내려 봉우리의 높이와 시각을 비교하세요.',
   figure: '실제 각속도, 후진 차분과 저역통과 결과',
+  reading: "zₖ는 지금 읽은 각도입니다. 각도 변화량을 표본 간격 Δt로 나눈 dₖ를 직전 추정값과 섞고, 차단주파수 fc로 그 비율을 정합니다.",
   math: String.raw`\begin{aligned}
     d_k &= (z_k-z_{k-1})/\Delta t \\
     \hat{\omega}_k &= \hat{\omega}_{k-1}+
@@ -175,6 +178,7 @@ const prediction = {
   title: '측정이 끊긴 동안 각도 예측하기',
   lead: '25 Hz로 읽는 모의 엔코더가 2초부터 잠시 끊깁니다. 마지막으로 추정한 속도로 각도를 예측할 때, 누락 구간을 늘리면 사인파의 어느 부분에서 오차가 커질까요?',
   figure: '각도 표본 누락과 등속 모델의 예측',
+  reading: "상태 x에 각도와 속도를 함께 넣습니다. 위첨자 −는 측정 전 예측값, +는 측정을 반영한 값입니다.",
   math: String.raw`\begin{aligned}
     x_k^- &= A x_{k-1}^+,\quad
     x=[\theta,\omega]^\mathsf T \\
@@ -211,6 +215,7 @@ const covariance = {
   title: '칼만 필터의 공분산과 측정 가중치',
   lead: '2초의 누락 구간과 측정 재개 시점을 넘겨 보세요. 가속도 잡음 세기 q와 입력한 측정 분산 R을 바꿔 각도 불확실성과 측정 가중치가 어떻게 달라지는지 비교하세요.',
   figure: '표본마다 예측과 보정 후의 각도 표준편차',
+  reading: "P의 첫 대각 성분은 각도 추정 오차의 분산입니다. 같은 예측에서 측정 분산 R을 키우면 새 표본에 주는 가중치가 줄어듭니다.",
   math: String.raw`\begin{aligned}
     P^-&=APA^\mathsf T+Q,\quad
     Q=q\begin{bmatrix}\Delta t^3/3&\Delta t^2/2\\\Delta t^2/2&\Delta t\end{bmatrix} \\
