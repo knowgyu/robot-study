@@ -1,4 +1,4 @@
-import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {chapters, lessons, hrefFor, pad} from './course-index.js';
 import {Equation} from './lesson-controls.jsx';
 import Fieldwork from './fieldwork/fieldwork.jsx';
@@ -216,6 +216,23 @@ export default function Course({hash}) {
   const heading = useRef(null);
   const previousId = useRef(lesson.id);
   const contentsTrigger = useRef(null);
+
+  useLayoutEffect(() => {
+    const style = document.documentElement.style;
+    let resolution;
+    function syncPixelRatio() {
+      resolution?.removeEventListener('change', syncPixelRatio);
+      const ratio = window.devicePixelRatio || 1;
+      style.setProperty('--course-pixel-ratio', String(ratio));
+      resolution = window.matchMedia('(resolution: ' + ratio + 'dppx)');
+      resolution.addEventListener('change', syncPixelRatio);
+    }
+    syncPixelRatio();
+    return () => {
+      resolution.removeEventListener('change', syncPixelRatio);
+      style.removeProperty('--course-pixel-ratio');
+    };
+  }, []);
 
   useEffect(() => {
     document.title = lesson.title + ' · 매니퓰레이터 공학';

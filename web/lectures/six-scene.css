@@ -45,7 +45,7 @@
   padding: 1.25rem;
   box-sizing: border-box;
 }
-.six-checks table { width: 100%; border-collapse: collapse; font-size: clamp(.9rem, 1.25vw, 1.12rem); }
+.six-checks table { width: 100%; border-collapse: collapse; font-size: clamp(.9rem, 1.25cqw, 1.12rem); }
 .six-checks :is(th,td) { border-bottom: 1px solid #35465d; padding: .5rem .6rem; text-align: right; }
 .six-checks th:first-child { text-align: left; }
 .six-checks thead th { color: #9ac5ff; font-weight: 700; }

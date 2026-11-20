@@ -1,5 +1,14 @@
 :root:has(.course-app) {
-  font-size: clamp(12px, min(1.04vw, 1.88vh), 38px);
+  --course-max-width: calc(2560px / var(--course-pixel-ratio, 1));
+  --course-max-height: calc(1440px / var(--course-pixel-ratio, 1));
+  font-size: min(max(12px, min(1.04vw, 1.88dvh)),
+    calc(var(--course-max-width) * .0104), calc(var(--course-max-height) * .0188));
+}
+#root:has(.course-app) {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background: #0c1119;
 }
 .course-app {
   --line: #344153;
@@ -7,9 +16,12 @@
   --accent: #9de9d3;
   --surface-deep: #101722;
   --field-bg: #192231;
-  --measure: min(93vw, 108rem);
-  height: 100vh; height: 100dvh;
-  min-height: 36rem;
+  --measure: min(93%, 108rem);
+  width: 100%;
+  max-width: var(--course-max-width);
+  height: min(100dvh, var(--course-max-height));
+  min-height: min(36rem, var(--course-max-height));
+  container: lecture / size;
   display: grid;
   grid-template-rows: auto minmax(0,1fr) auto;
   background: #10151e;
@@ -139,7 +151,7 @@
 .progress-steps [aria-current]::after { background:var(--accent); height:.24rem; }
 .progress-count { font:500 .71rem var(--code-font); }.progress-count span { color:#718096; }
 .course-contents {
-  position:fixed; inset:0; margin:auto; padding:0; width:min(52rem,90vw); max-height:92vh; color:var(--ink);
+  position:fixed; inset:0; margin:auto; padding:0; width:min(52rem,90vw); max-height:min(92dvh,calc(var(--course-max-height) * .92)); color:var(--ink);
   background:#151d29; border:1px solid #4c5c70; border-radius:.7rem; box-shadow:0 1.7rem 7rem #0008; overflow:auto;
 }
 .course-contents::backdrop { background:#080d15cd; }
@@ -163,16 +175,16 @@
 .chapter-pages li a { display:grid; grid-template-columns:1.25rem 1fr .9rem; align-items:center; gap:.35rem; padding:.64rem .3rem; font-size:.86rem; }
 .chapter-pages li strong { font-weight:550; }.chapter-pages li a .course-icon { color:#8195ad; }
 .chapter-pages li a[aria-current] strong { color:var(--accent); }
-@media (min-aspect-ratio:2/1) {
+@container lecture (min-aspect-ratio:2/1) {
   .course-main { gap:.7rem; padding-block:.75rem; }.lecture-layout { grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr); }
   .lesson-calculation { gap:1rem; }
 }
 @media (max-width: 900px) {
-  .course-app { --measure:94vw; }
+  .course-app { --measure:94%; }
   .lecture-layout { gap:1rem; grid-template-columns:minmax(0,.88fr) minmax(0,1.3fr); }
 }
 @media (max-width: 650px) {
-  .course-app { height:auto; min-height:100dvh; }
+  .course-app { height:auto; min-height:100dvh; container-type:inline-size; }
   .lecture-layout { grid-template-columns:minmax(0,1fr); }
   .lecture-figure { min-height:22rem; }.chapter-progress > span:first-child { display:none; }
 }

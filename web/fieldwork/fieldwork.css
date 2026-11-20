@@ -86,7 +86,7 @@
 .course-app .lab-download:hover { background: #bef1e3; }
 .contents-lab strong { color: var(--accent); }
 .chapter-pages .contents-lab > a > span .course-icon { color: var(--accent); }
-@media (min-aspect-ratio: 2/1) {
+@container lecture (min-aspect-ratio: 2/1) {
   .lab-bench { gap: .8rem; }
 }
 @media (max-width: 650px) {
