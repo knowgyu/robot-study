@@ -55,7 +55,7 @@
 
 ## 커밋과 푸시
 
-이 저장소는 `origin/main` 하나만 쓴다. 작업 브랜치와 PR을 만들지 않고 `main`에 커밋해 바로 푸시한다. 푸시하기 전에 `web`에서 `npm test`와 `npm run build`를 실행해 `robot-lab-preview.html`을 소스와 맞춘다.
+이 저장소는 `origin/main` 하나만 쓴다. 작업 브랜치와 PR을 만들지 않고 `main`에 커밋해 바로 푸시한다. 푸시하기 전에 `web`에서 `npm test`와 `npm run build`를 실행해 `robot-lab-preview.html`을 소스와 맞춘다. 이 파일이 바뀐 채 푸시되면 [Pages 워크플로](.github/workflows/pages.yml)가 https://knowgyu.github.io/robot-study/ 에 배포한다.
 
 ## 서술형 답안을 채점할 때
 
