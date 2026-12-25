@@ -41,16 +41,16 @@ export default function MeasurementChart({lab, observed}) {
     </figcaption>
     <svg viewBox={'0 0 526 ' + (bottom + 22)} role="img" aria-label={label + ' 조건별 비교. ' + (description || '측정 전')}>
       {ticks.map(tick => <g key={tick}>
-        <line x1={x(tick)} x2={x(tick)} y1="5" y2={bottom} stroke={tick === 0 ? '#9caebf' : '#344457'}
+        <line x1={x(tick)} x2={x(tick)} y1="5" y2={bottom} stroke={tick === 0 ? '#acaba8' : '#43423f'}
           strokeDasharray={tick === 0 ? undefined : '2 4'} />
-        <text x={x(tick)} y={bottom + 16} textAnchor="middle" fill="#b3c4d8">{tick}</text>
+        <text x={x(tick)} y={bottom + 16} textAnchor="middle" fill="#c3c2bf">{tick}</text>
       </g>)}
       {record.rows.map((row, i) => <g key={row[0]}>
-        <text x="125" y={y(i)+4} textAnchor="end" fill={observed.includes(i) ? '#e1ebf5' : '#9caabe'}>{row[0]}</text>
-        <line x1={x(left)} x2={x(right)} y1={y(i)} y2={y(i)} stroke="#293746"/>
+        <text x="125" y={y(i)+4} textAnchor="end" fill={observed.includes(i) ? '#ebeae7' : '#a9a8a5'}>{row[0]}</text>
+        <line x1={x(left)} x2={x(right)} y1={y(i)} y2={y(i)} stroke="#363532"/>
         {observed.includes(i) && <g className="lab-meter-reading">
           <line x1={x(0)} x2={x(readings[i])} y1={y(i)} y2={y(i)} stroke="#83bcb1" strokeWidth="2.5"/>
-          <circle cx={x(readings[i])} cy={y(i)} r="4.5" fill="#a8f0d7" stroke="#1a2b29" strokeWidth="1"/>
+          <circle cx={x(readings[i])} cy={y(i)} r="4.5" fill="#a8f0d7" stroke="#282724" strokeWidth="1"/>
         </g>}
       </g>)}
     </svg>

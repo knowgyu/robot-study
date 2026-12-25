@@ -110,8 +110,9 @@ export default function Fieldwork({lesson, headingRef}) {
 
   return <main className="course-main fieldwork-main" data-lesson={lesson.id}>
     <div className="lesson-intro">
-      <div className="chapter-tag"><span>{pad(lab.chapterNumber)}</span>{lab.chapterTitle} · 단원 실습</div>
+      <div className="chapter-tag"><span>{lab.chapterNumber}단원</span>{lab.chapterTitle} 실습</div>
       <h1 ref={headingRef} tabIndex="-1">{lab.title}</h1>
+      {lab.purpose && <p className="lesson-purpose">{lab.purpose}</p>}
       <p>{lab.objective}</p>
     </div>
     <div className="lab-layout">

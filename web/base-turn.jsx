@@ -116,7 +116,7 @@ export function BaseTurn({initialPose, headingRef}) {
       return;
     }
     const from = phase === 'paused' ? yaw : 0;
-    if (from === endYaw || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (from === endYaw) {
       setYaw(endYaw);
       setPhase('finished');
       return;

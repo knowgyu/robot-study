@@ -2,6 +2,32 @@ import React, {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} fro
 import {chapters, lessons, hrefFor, pad} from './course-index.js';
 import {Equation} from './lesson-controls.jsx';
 import Fieldwork from './fieldwork/fieldwork.jsx';
+import CourseMap from './course-map.jsx';
+
+const LAST_LESSON = 'robot-study:last-lesson';
+function readLastLesson() {
+  try { return lessons.find(page => page.id === localStorage.getItem(LAST_LESSON)); } catch { return undefined; }
+}
+
+// Long equations shrink to the column instead of running under the experiment.
+function FittedEquation({tex}) {
+  const frame = useRef(null);
+  useLayoutEffect(() => {
+    const node = frame.current;
+    const fit = () => {
+      node.style.setProperty('--fit', 1);
+      const formula = node.querySelector('.katex-html');
+      const width = Math.max(...[...formula.querySelectorAll(':scope > .base')].map(part => part.getBoundingClientRect().right)) - node.getBoundingClientRect().left;
+      if (width > node.clientWidth) node.style.setProperty('--fit', (.985 * node.clientWidth / width).toFixed(3));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    document.fonts?.ready.then(fit);
+    return () => observer.disconnect();
+  }, [tex]);
+  return <div className="fitted-equation" ref={frame}><Equation tex={tex}/></div>;
+}
 
 function Icon({name}) {
   const shapes = {
@@ -80,6 +106,7 @@ function Control({spec, value, onChange}) {
     </select>
   </div>;
 
+  const fixed = min === max;
   function commit() {
     if (draft !== null && draft.trim() && Number.isFinite(Number(draft))) {
       onChange(key, snapToStep(Number(draft), spec));
@@ -88,14 +115,14 @@ function Control({spec, value, onChange}) {
   }
   return <div className="course-field range-field">
     <div className="field-heading"><label htmlFor={id}>{label}</label>
-      <div className="value-field"><input type="number" min={min} max={max} step={step}
+      <div className="value-field"><input type="number" min={min} max={max} step={step} disabled={fixed}
         aria-label={label + ' 직접 입력'} value={draft ?? value}
         onChange={event => setDraft(event.target.value)} onBlur={commit}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}/>
         {unit && <span>{unit}</span>}</div></div>
-    <input id={id} type="range" min={min} max={max} step={step} value={value}
+    <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={fixed}
       aria-valuetext={String(value) + (unit || '')}
-      style={{'--fill': 100 * (value - min) / (max - min) + '%'}}
+      style={{'--fill': (fixed ? 0 : 100 * (value - min) / (max - min)) + '%'}}
       onChange={event => { setDraft(null); onChange(key, Number(event.target.value)); }}/>
     {spec.stops && <div className="timeline-stops" role="group" aria-label={spec.stopsLabel ?? label+' 선택'}>
       {spec.stops.map(stop => <button key={stop.value} type="button" title={stop.label+' · '+stop.value+(unit ?? '')}
@@ -129,19 +156,22 @@ function Lecture({lesson, saved, onSave, headingRef}) {
   const {Visual} = lesson;
   const motions = lesson.motions ?? (lesson.motion ? [lesson.motion] : []);
   const data = useMemo(() => lesson.compute(values), [lesson, values]);
+  const motionLimits = new Map(motions.filter(motion => motion.endAt).map(motion => [motion.key, motion.endAt(data)]));
   useEffect(() => { onSave.current[lesson.id] = values; }, [lesson.id, values, onSave]);
 
   useEffect(() => {
-    if (!play) return;
+    if (!play || play.paused) return;
     const {motion} = play;
     let frame;
+    let started;
     let lastPaint = -Infinity;
     const component = lesson.controls.find(c => c.key === motion.key);
     const tick = now => {
-      const fraction = Math.min(1, (now - play.started) / play.duration);
+      started ??= now;
+      const fraction = Math.min(1, (now - started) / play.duration);
       if (fraction === 1 || now - lastPaint >= 32) {
         lastPaint = now;
-        const value = snapToStep(play.from + (motion.to - play.from) * fraction, component);
+        const value = snapToStep(play.from + (play.to - play.from) * fraction, component);
         setValues(previous => previous[motion.key] === value ? previous : {...previous, [motion.key]: value});
       }
       if (fraction >= 1) setPlay(null);
@@ -155,66 +185,77 @@ function Lecture({lesson, saved, onSave, headingRef}) {
     setPlay(null);
     setValues(previous => ({...previous, [key]: value}));
   }
-  function togglePlay(motion) {
-    if (play?.motion === motion) { setPlay(null); return; }
+  function togglePlay(motion, end) {
+    const sameMotion = play?.motion === motion;
+    if (sameMotion && !play.paused) { setPlay({...play, paused: true}); return; }
     const current = values[motion.key];
-    const fraction = (current - motion.from) / (motion.to - motion.from);
+    const fraction = (current - motion.from) / (end - motion.from);
     const inRange = fraction >= 0 && fraction < 1;
-    const start = current !== motion.to && (inRange || motion.startAtCurrent) ? current : motion.from;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      change(motion.key, motion.to);
-      return;
-    }
-    setPlay({motion, from: start, started: performance.now(),
-      duration: Math.abs((motion.to - start) / (motion.to - motion.from)) * motion.seconds * 1000});
+    const restart = motion.startFromBeginning && !sameMotion;
+    const start = !restart && current !== end && (inRange || motion.startAtCurrent) ? current : motion.from;
+    // Playback is requested explicitly and its intermediate steps are part of the lesson.
+    setPlay({motion, from: start, to: end,
+      duration: Math.abs((end - start) / (motion.to - motion.from)) * motion.seconds * 1000});
   }
   function reset() { setPlay(null); setValues(defaults); }
 
-  return <main className="course-main" data-lesson={lesson.id}>
-    <div className="lesson-intro">
-      <div className="chapter-tag"><span>{pad(lesson.chapterIndex + 1)}</span>{lesson.chapter.title}</div>
-      <h1 ref={headingRef} tabIndex="-1">{lesson.title}</h1>
-      <p>{lesson.lead}</p>
-    </div>
-    <div className="lecture-layout">
-      <section className="lesson-calculation" aria-label="수식과 계산">
-        <section className="math-block"><h2>관계식</h2><Equation tex={data.math ?? lesson.math}/>
+  return <main className="course-main lecture-main" data-lesson={lesson.id}>
+      <div className="lesson-calculation">
+        <div className="lesson-intro">
+          <div className="chapter-tag"><span>{lesson.chapterIndex + 1}단원</span>{lesson.chapter.title}</div>
+          <h1 ref={headingRef} tabIndex="-1">{lesson.title}</h1>
+          {lesson.pageIndex === 0 && <p className="lesson-bridge">{lesson.chapter.bridge}</p>}
+          {lesson.purpose && <p className="lesson-purpose">{lesson.purpose}</p>}
+        </div>
+        <section className="math-block"><h2>관계식</h2><FittedEquation tex={data.math ?? lesson.math}/>
           <p className="math-reading">{data.reading ?? lesson.reading}</p></section>
         <section className="code-block"><h2>계산 코드 <span>Python</span></h2><Code code={data.code ?? lesson.code}/></section>
         <section className="lesson-observation"><h2>결과 읽기</h2><p>{data.note}</p></section>
-      </section>
+        {lesson.field && <section className="lesson-field"><h2>현장에서는</h2><p>{lesson.field}</p></section>}
+        {lesson.sources && <p className="lesson-sources">출처 {lesson.sources.map(([name, url]) =>
+          <a key={url} href={url} target="_blank" rel="noreferrer">{name}</a>)}</p>}
+      </div>
       <section className="lecture-experiment" aria-labelledby="diagram-heading">
         <header className="experiment-head"><h2 id="diagram-heading">{lesson.figure}</h2>
           <div className="experiment-actions">{motions.map(motion => {
-            const active = play?.motion === motion;
+            const active = play?.motion === motion && !play.paused;
+            const end = motionLimits.get(motion.key) ?? motion.to;
             return <button key={motion.key} className={'course-tool play-control' + (active ? ' playing' : '')}
               aria-label={active && motions.length > 1 ? motion.label+' 일시정지' : undefined}
-              onClick={() => togglePlay(motion)} aria-pressed={active}><Icon name={active ? 'pause' : 'play'}/>
+              onClick={() => togglePlay(motion, end)} disabled={end === motion.from}
+              aria-pressed={active}><Icon name={active ? 'pause' : 'play'}/>
               {active ? '일시정지' : motion.label ?? '재생'}</button>;
           })}
             <button className="course-tool icon-only" title="입력 초기화" aria-label="입력 초기화" onClick={reset}><Icon name="reset"/></button>
           </div>
         </header>
-        <div className="lecture-figure"><Visual values={values} data={data}/></div>
+        <p className="experiment-prompt">{lesson.lead}</p>
+        <div className="lecture-figure"><Visual values={values} data={data} onChange={change}/></div>
         <dl className="lecture-metrics" style={{'--count': data.metrics.length}}>{data.metrics.map(([name, value]) =>
           <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
         <div className={'lecture-controls controls-' + lesson.controls.length}>
-          {lesson.controls.map(spec => <Control key={spec.key} spec={spec} value={values[spec.key]} onChange={change}/>)}
+          {lesson.controls.map(spec => {
+            const limit = motionLimits.get(spec.key);
+            return <Control key={spec.key} spec={limit === undefined ? spec : {...spec, max: limit}}
+              value={limit === undefined ? values[spec.key] : Math.min(values[spec.key], limit)} onChange={change}/>;
+          })}
         </div>
       </section>
-    </div>
   </main>;
 }
 
 export default function Course({hash}) {
   const found = lessons.findIndex(page => hrefFor(page) === hash);
-  const index = Math.max(0, found);
+  const onMap = found < 0;
+  const [resume, setResume] = useState(readLastLesson);
+  const index = onMap ? Math.max(0, lessons.indexOf(resume)) : found;
   const lesson = lessons[index];
   const [contentsOpen, setContentsOpen] = useState(hash === '#contents');
   const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement));
   const values = useRef({});
   const heading = useRef(null);
-  const previousId = useRef(lesson.id);
+  const pageId = onMap ? 'map' : lesson.id;
+  const previousId = useRef(pageId);
   const contentsTrigger = useRef(null);
 
   useLayoutEffect(() => {
@@ -235,13 +276,17 @@ export default function Course({hash}) {
   }, []);
 
   useEffect(() => {
-    document.title = lesson.title + ' · 매니퓰레이터 공학';
-    if (lesson.id !== previousId.current) {
-      previousId.current = lesson.id;
+    document.title = (onMap ? '강의 지도' : lesson.title) + ' · 매니퓰레이터 공학';
+    if (!onMap) {
+      setResume(lesson);
+      try { localStorage.setItem(LAST_LESSON, lesson.id); } catch { /* The map then starts from chapter 1. */ }
+    }
+    if (pageId !== previousId.current) {
+      previousId.current = pageId;
       setContentsOpen(false);
       heading.current?.focus({preventScroll: true});
     }
-  }, [lesson]);
+  }, [lesson, onMap, pageId]);
   useEffect(() => {
     const onFullscreen = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFullscreen);
@@ -251,14 +296,14 @@ export default function Course({hash}) {
     function byKey(event) {
       if (contentsOpen || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         event.target.closest?.('input, select, textarea, [contenteditable="true"]')) return;
-      const next = event.key === 'ArrowLeft' ? index - 1 : event.key === 'ArrowRight' ? index + 1 : -1;
+      const next = event.key === 'ArrowLeft' ? (onMap ? -1 : index - 1) : event.key === 'ArrowRight' ? (onMap ? index : index + 1) : -1;
       if (!lessons[next]) return;
       event.preventDefault();
       window.location.hash = hrefFor(lessons[next]);
     }
     window.addEventListener('keydown', byKey);
     return () => window.removeEventListener('keydown', byKey);
-  }, [index, contentsOpen]);
+  }, [index, onMap, contentsOpen]);
 
   function close() {
     setContentsOpen(false);
@@ -267,10 +312,10 @@ export default function Course({hash}) {
   const chapter = lesson.chapter;
   return <div className="course-app">
     <header className="course-header"><div className="course-bar">
-      <a className="course-brand" href={hrefFor(lessons[0])} aria-label="매니퓰레이터 공학 첫 강의">
+      <a className="course-brand" href="#map" aria-label="매니퓰레이터 공학 강의 지도">
         <span className="course-emblem"><Icon name="arm"/></span>매니퓰레이터 공학</a>
       <nav aria-label="강의 도구" className="course-tools">
-        {!lesson.lab && <a className="course-tool" href={hrefFor(chapter.practical)}><Icon name="notebook"/>단원 실습</a>}
+        {!onMap && !lesson.lab && <a className="course-tool" href={hrefFor(chapter.practical)}><Icon name="notebook"/>단원 실습</a>}
         <button className="course-tool" ref={contentsTrigger}
         aria-haspopup="dialog" onClick={() => setContentsOpen(true)}><Icon name="contents"/>강의 목차</button>
         {document.fullscreenEnabled && <button className="course-tool icon-only" aria-label={fullscreen ? '전체 화면 종료' : '전체 화면'}
@@ -279,20 +324,22 @@ export default function Course({hash}) {
             catch { setFullscreen(Boolean(document.fullscreenElement)); }
           }}><Icon name={fullscreen ? 'exit' : 'full'}/></button>}</nav>
     </div></header>
-    {lesson.lab ? <Fieldwork key={lesson.id} lesson={lesson} headingRef={heading}/>
+    {onMap ? <CourseMap resume={resume} headingRef={heading} onContents={() => setContentsOpen(true)}/>
+      : lesson.lab ? <Fieldwork key={lesson.id} lesson={lesson} headingRef={heading}/>
       : <Lecture key={lesson.id} lesson={lesson} saved={values.current[lesson.id]} onSave={values} headingRef={heading}/>}
-    <footer className="course-footer"><nav className="course-bar slide-navigation" aria-label="강의 이동">
+    {!onMap && <footer className="course-footer"><nav className="course-bar slide-navigation" aria-label="강의 이동">
       {index > 0 ? <a className="move-link previous" href={hrefFor(lessons[index-1])}><Icon name="prev"/>이전</a>
-        : <button className="move-link previous" disabled><Icon name="prev"/>이전</button>}
+        : <a className="move-link previous" href="#map"><Icon name="prev"/>강의 지도</a>}
       <div className="chapter-progress"><span>{chapter.title}</span>
         <div className="progress-steps">{chapter.pages.map((page, i) => <a
           key={page.id} className={i <= lesson.pageIndex ? 'visited' : undefined} href={hrefFor(page)}
           aria-label={page.title} title={page.title} aria-current={i === lesson.pageIndex ? 'step' : undefined}/>)}</div>
         <span className="progress-count">{pad(lesson.pageIndex+1)} <span>/</span> {pad(chapter.pages.length)}</span></div>
+      <div className="next-step">{index + 1 < lessons.length && <span>{lessons[index+1].chapter !== chapter ? lessons[index+1].chapter.title : lessons[index+1].title}</span>}
       {index + 1 < lessons.length ? <a className="move-link next" href={hrefFor(lessons[index+1])}>
         {lessons[index+1].lab ? '단원 실습으로' : lessons[index+1].chapter !== chapter ? '다음 단원' : '다음'}<Icon name="next"/></a>
-        : <button className="move-link next" onClick={() => setContentsOpen(true)}>목차로<Icon name="contents"/></button>}
-    </nav></footer>
+        : <button className="move-link next" onClick={() => setContentsOpen(true)}>목차로<Icon name="contents"/></button>}</div>
+    </nav></footer>}
     {contentsOpen && <ChapterContents lesson={lesson} onClose={close}/>}
   </div>;
 }

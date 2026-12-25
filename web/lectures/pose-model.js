@@ -55,7 +55,7 @@ export function jacobianColumn(pose, index) {
 
 const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
 
-function solve(matrix, rhs) {
+export function solve(matrix, rhs) {
   const rows = matrix.map((row, i) => [...row, rhs[i]]);
   for (let i = 0; i < rows.length; i++) {
     for (let j = i + 1; j < rows.length; j++) {

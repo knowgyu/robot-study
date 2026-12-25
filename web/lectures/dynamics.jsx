@@ -1,17 +1,18 @@
-import React, {useId} from 'react';
-import {format, forward, lower, radians, shoulderHeight, upper} from '../kinematics.js';
+import React from 'react';
+import {arc, arrow, ball, dashed, ink} from '../overlay3d.js';
+import {Split} from '../stage3d.jsx';
+import {RobotScene} from '../robot-scene.jsx';
+import {format, forward, lower, upper} from '../kinematics.js';
 import {multiply} from './inverse-model.js';
 import {inertiaCoefficients, initialShoulder, linkMasses, massMatrix, payloadGravity, payloadMass, velocityTerms} from './dynamics-model.js';
 
-const blue = '#9ac5ff';
-const green = '#8be9cb';
-const rust = '#ffc19f';
-const muted = '#a8b7cb';
-const white = '#eff5ff';
-const axis = '#536681';
-const background = '#141d2b';
-const pointsFor = (shoulder, elbow) => forward([0, shoulder, elbow]).points
-  .map(([r, , z]) => [168 + r * 213, 175 - (z - shoulderHeight) * 213]);
+const blue = '#7fb8ff';
+const green = '#5fdcb0';
+const rust = '#ff9f6b';
+const muted = '#b6b5b2';
+const white = '#f5f4f1';
+const axis = '#656461';
+const background = '#141413';
 const signed = (n, digits = 2) => {
   const value = Number(format(n, digits));
   return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
@@ -19,59 +20,27 @@ const signed = (n, digits = 2) => {
 const torque = n => `${signed(n)} N·m`;
 const amount = (key, label, initial, min, max, unit, step = 1) => ({key, label, initial, min, max, step, unit});
 const elbowAngle = initial => amount('elbow', '팔꿈치각 q₂', initial, -150, 150, '°');
-const neutralMasses = `균일 링크 ${linkMasses[0].toFixed(2)} / ${linkMasses[1].toFixed(2)} kg · 추 ${payloadMass.toFixed(2)} kg`;
 
 function Label({x, y, fill = muted, children, ...props}) {
   return <text x={x} y={y} fill={fill} fontSize="15" {...props}>{children}</text>;
 }
 
-function Segment({from, to, ...props}) {
-  return <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} {...props}/>;
+const sideView = {target: [.1, 0, .47], from: [.34, -2, .42], width: 1.36, height: 1.16};
+// Positive joint rotation turns +r toward +z, which is a right-handed turn about −y.
+const turnAxis = [0, -1, 0];
+const inFront = ([x, , z]) => [x, -.115, z];
+function turnArrow(center, amount, color, radius) {
+  const swept = Math.sign(amount) * Math.min(4.4, .35 + Math.abs(amount));
+  return Math.abs(amount) < 1e-3 ? [] : arc(inFront(center), turnAxis, [-radius * .5, 0, -radius * .87], swept, color, {r: .0065});
 }
-
-function Legend({x, y, color, dash, children}) {
-  return <g>
-    <Segment from={[x, y - 5]} to={[x + 22, y - 5]} stroke={color} strokeWidth="2.5" strokeDasharray={dash}/>
-    <Label x={x + 31} y={y}>{children}</Label>
-  </g>;
-}
-
-function MechanicsFigure({description, children}) {
-  return <svg viewBox="0 0 780 354" width="100%" height="100%" role="img" aria-label={description}
-    style={{display: 'block', fontVariantNumeric: 'tabular-nums'}}>
-    <line x1="374" x2="374" y1="15" y2="339" stroke={axis} opacity=".6"/>
-    {children}
-  </svg>;
-}
-
-function ArmAxes() {
-  return <g>
-    <path d="M 32 175 H 337 m -6 -4 l 6 4 -6 4 M 168 310 V 51 m -4 6 l 4 -6 4 6" fill="none" stroke={axis}/>
-    <Label x={335} y={202} textAnchor="end">r (m)</Label>
-    <Label x={303} y={55}>z − h (m)</Label>
-  </g>;
-}
-
-function Arm({points, reference = false, mass, tipColor = white}) {
-  return <g>
-    <polyline points={points.map(p => p.join(',')).join(' ')} stroke={reference ? muted : blue}
-      strokeWidth={reference ? 3 : 6} strokeDasharray={reference ? '6 5' : undefined}
-      opacity={reference ? .68 : 1} fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-    {!reference && <>
-      {points.slice(0, 2).map(([x, y], i) => <g key={i}>
-        <circle cx={x} cy={y} r="10" stroke={blue} strokeWidth="1.5" fill={background}/>
-        <Label x={x} y={y + 4} fill={white} fontSize="12" textAnchor="middle">{i + 1}</Label>
-      </g>)}
-      <circle cx={points[2][0]} cy={points[2][1]} r={mass ? 5 + 4 * Math.sqrt(mass) : 4}
-        fill={mass ? tipColor : background} stroke={tipColor} strokeWidth="1.5"/>
-    </>}
-  </g>;
-}
-
-function ArrowHead({id, color}) {
-  return <marker id={id} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
-    <path d="M 0 0 L 10 5 L 0 10 Z" fill={color}/>
-  </marker>;
+function Bench({shoulder, elbow, items, labels, label, caption, mass = 0, children}) {
+  const [a, b, tip] = forward([0, shoulder, elbow]).points;
+  const load = mass ? [ball([tip[0], 0, tip[2]], .028 + .03 * Math.cbrt(mass), ink.cargo)] : [];
+  return <Split ratio="1.25fr 1fr">
+    <div className="stage3d"><RobotScene q={[0, shoulder, elbow]} framing={sideView} items={[...load, ...items(a, b, tip)]} labels={labels(a, b, tip)}/>
+      <p className="stage-caption">{caption}</p></div>
+    <svg viewBox="384 8 380 346" width="100%" height="100%" role="img" aria-label={label} style={{fontVariantNumeric: 'tabular-nums'}}>{children}</svg>
+  </Split>;
 }
 
 function SignedRows({unit, ticks, rows, top, axisY, rowY}) {
@@ -101,30 +70,20 @@ function SignedRows({unit, ticks, rows, top, axisY, rowY}) {
 }
 
 function GravityVisual({values, data}) {
-  const arrowId = useId();
-  const points = pointsFor(values.shoulder, values.elbow);
-  const [r, z] = points[2];
-  return <MechanicsFigure description="수직 평면 로봇팔, 추의 중력 작용선과 두 관절의 보상 토크">
-    <defs><ArrowHead id={arrowId} color={rust}/></defs>
-    <Label x={25} y={29} fill={white} fontWeight="600">q₁은 +r, q₂는 위팔 연장선에서 측정</Label>
-    <ArmAxes/>
-    {!!values.mass && <>
-      <line x1={r} x2={r} y1="49" y2="313" stroke={rust} strokeDasharray="3 5" opacity=".63"/>
-      {points.slice(0, 2).map(([x, y], i) => <Segment key={i} from={[x, y]} to={[r, y]}
-        stroke={i === 0 ? blue : green} strokeWidth="1.7" strokeDasharray="3 4"/>)}
-    </>}
-    <Arm points={points} mass={values.mass} tipColor={rust}/>
-    {!!values.mass && <Segment from={[r, z + 10]} to={[r, z + 20 + 17 * values.mass]}
-      stroke={rust} strokeWidth="2.6" markerEnd={`url(#${arrowId})`}/>}
-    <Legend x={25} y={344} color={rust} dash="3 5">중력 작용선</Legend>
-    <Label x={340} y={344} fill={rust} textAnchor="end">추 무게 {format(data.weight, 2)} N</Label>
-    <Label x={401} y={29} fill={white} fontWeight="600">추를 버티는 데 더 필요한 모터 토크</Label>
-    <SignedRows ticks={[-6, -3, 0, 3, 6]} unit="토크 (N·m)" top={67} axisY={270} rowY={[117, 208]}
+  return <Bench shoulder={values.shoulder} elbow={values.elbow} mass={values.mass} label="추를 버티는 두 관절의 보상 토크"
+    caption="주황 점선 · 중력이 지나는 선"
+    items={(a, b, tip) => values.mass ? [
+      ...dashed([[tip[0], -.11, 1], [tip[0], -.11, .02]], rust, {r: .003, top: true}),
+      ...arrow(inFront(a), [tip[0], -.115, a[2]], blue, {r: .005}), ...arrow(inFront(b), [tip[0], -.115, b[2]], green, {r: .005}),
+      ...arrow(inFront(tip), [tip[0], -.115, tip[2] - .06 - .013 * data.weight], rust, {r: .009}),
+      ...turnArrow(a, data.compensation[0], blue, .15), ...turnArrow(b, data.compensation[1], green, .12)] : []}
+    labels={(a, b, tip) => values.mass ? [{at: inFront(a), text: '어깨', color: blue, dx: -4.2, dy: .6}, {at: inFront(b), text: '팔꿈치', color: green, dx: -5, dy: -1.6},
+      {at: [tip[0], -.115, tip[2] - .06 - .013 * data.weight], text: `무게 ${format(data.weight, 1)} N`, color: rust}] : []}>
+    <Label x={401} y={40} fill={white} fontWeight="600" fontSize="16">추를 버티는 모터 토크</Label>
+    <SignedRows ticks={[-6, -3, 0, 3, 6]} unit="토크 (N·m)" top={77} axisY={290} rowY={[127, 223]}
       rows={data.compensation.map((value, i) => ({value, color: i === 0 ? blue : green,
-        label: `${i === 0 ? '어깨' : '팔꿈치'} · 모멘트 암 ${signed(data.arms[i], 3)} m`}))}/>
-    <Label x={401} y={326}>모멘트 암은 각 관절에서 중력 작용선까지의</Label>
-    <Label x={401} y={345}>부호 있는 수평 거리입니다.</Label>
-  </MechanicsFigure>;
+        label: `${i === 0 ? '어깨' : '팔꿈치'} · 모멘트 팔 ${signed(data.arms[i], 3)} m`}))}/>
+  </Bench>;
 }
 
 function MatrixReadout({matrix}) {
@@ -142,63 +101,47 @@ function MatrixReadout({matrix}) {
 }
 
 function InertiaVisual({values, data}) {
-  return <MechanicsFigure description="현재와 기준 자세, 관성행렬의 원소와 팔꿈치 가속에 따른 관절별 토크">
-    <Label x={25} y={29} fill={white} fontWeight="600">어깨 q₁ = {initialShoulder}° · 출발 순간</Label>
-    <ArmAxes/>
-    <Arm points={pointsFor(initialShoulder, 0)} reference/>
-    <Arm points={pointsFor(initialShoulder, values.elbow)} mass={payloadMass}/>
-    <Legend x={25} y={320} color={blue}>현재 자세</Legend>
-    <Legend x={167} y={320} color={muted} dash="6 5">편 기준 (q₂ = 0°)</Legend>
-    <Label x={25} y={345}>{neutralMasses}</Label>
-    <Label x={401} y={27} fill={white} fontWeight="600">관성행렬과 가속에 필요한 추가 토크</Label>
+  const straight = forward([0, initialShoulder, 0]).points.map(inFront);
+  return <Bench shoulder={initialShoulder} elbow={values.elbow} mass={payloadMass} label="관성행렬의 원소와 팔꿈치 가속에 따른 관절별 토크"
+    caption="점선 · 팔을 편 기준 자세"
+    items={(a, b) => [...dashed([straight[1], straight[2]], muted, {r: .004, top: true}),
+      ...turnArrow(b, values.accel / 3, ink.white, .17),
+      ...turnArrow(a, data.inertia[0] * 3, blue, .15), ...turnArrow(b, data.inertia[1] * 3, green, .115)]}
+    labels={(a, b) => [values.accel !== 0 && {at: inFront(b), text: '팔꿈치 가속', color: ink.white, dx: -8, dy: -3.6}, {at: inFront(a), text: '어깨 추가 토크', color: blue, dx: -9.2, dy: .6}]}>
+    <Label x={401} y={27} fill={white} fontWeight="600" fontSize="16">관성행렬과 가속 토크</Label>
     <MatrixReadout matrix={data.matrix}/>
     <SignedRows ticks={[-1, -.5, 0, .5, 1]} unit="토크 (N·m)" top={133} axisY={298} rowY={[167, 243]}
       rows={data.inertia.map((value, i) => ({label: i === 0 ? '어깨 Δτ₁' : '팔꿈치 Δτ₂', value,
         baseline: data.baseline[i], color: i === 0 ? blue : green}))}/>
-    <Label x={401} y={345}>▲ 편 기준에서 같은 가속도</Label>
-  </MechanicsFigure>;
-}
-
-function SpinArrow({point: [x, y], angle, speed, color, radius, id}) {
-  if (speed === 0) return null;
-  const start = (angle + Math.sign(speed) * 16) * radians;
-  const end = start + speed * 22 * radians;
-  const from = [x + radius * Math.cos(start), y - radius * Math.sin(start)];
-  const to = [x + radius * Math.cos(end), y - radius * Math.sin(end)];
-  return <path d={`M ${from.join(' ')} A ${radius} ${radius} 0 0 ${speed < 0 ? 1 : 0} ${to.join(' ')}`}
-    fill="none" stroke={color} strokeWidth="2.5" markerEnd={`url(#${id})`}/>;
+    <Label x={401} y={345}>▲ 편 자세의 토크</Label>
+  </Bench>;
 }
 
 function VelocityVisual({values, data}) {
-  const markerId = useId();
-  const points = pointsFor(initialShoulder, values.elbow);
-  return <MechanicsFigure description="관절의 회전 방향과 코리올리·원심 토크, 속도항이 하는 일률과 운동에너지 변화율">
-    <defs><ArrowHead id={`${markerId}-1`} color={blue}/><ArrowHead id={`${markerId}-2`} color={green}/></defs>
-    <Label x={25} y={29} fill={white} fontWeight="600">어깨 q₁ = {initialShoulder}° · 각가속도 0</Label>
-    <ArmAxes/>
-    <Arm points={points} mass={payloadMass}/>
-    <SpinArrow point={points[0]} angle={initialShoulder} speed={values.w1} color={blue} radius={34} id={`${markerId}-1`}/>
-    <SpinArrow point={points[1]} angle={initialShoulder + values.elbow} speed={values.w2} color={green} radius={28} id={`${markerId}-2`}/>
-    <Legend x={25} y={320} color={blue}>어깨 회전</Legend>
-    <Legend x={167} y={320} color={green}>팔꿈치 상대 회전</Legend>
-    <Label x={25} y={345}>{neutralMasses}</Label>
-    <Label x={401} y={29} fill={white} fontWeight="600">속도를 유지하는 데 필요한 추가 토크</Label>
-    <SignedRows ticks={[-2, -1, 0, 1, 2]} unit="토크 (N·m)" top={61} axisY={247} rowY={[107, 182]}
+  return <Bench shoulder={initialShoulder} elbow={values.elbow} mass={payloadMass} label="속도항 토크와 일률"
+    caption="흰 호 · 관절이 도는 방향　색 호 · 속도항 토크"
+    items={(a, b) => [...turnArrow(a, values.w1 * .7, ink.white, .185), ...turnArrow(b, values.w2 * .7, ink.white, .15),
+      ...turnArrow(a, data.torque[0] * 3, blue, .135), ...turnArrow(b, data.torque[1] * 3, green, .1)]}
+    labels={(a, b) => [{at: inFront(a), text: 'h₁', color: blue, dx: -2.4, dy: 1.4}, {at: inFront(b), text: 'h₂', color: green, dx: -2.4, dy: 1}]}>
+    <Label x={401} y={34} fill={white} fontWeight="600" fontSize="16">속도 때문에 더 필요한 토크</Label>
+    <SignedRows ticks={[-2, -1, 0, 1, 2]} unit="토크 (N·m)" top={66} axisY={252} rowY={[112, 187]}
       rows={data.torque.map((value, i) => ({label: i === 0 ? '어깨 h₁' : '팔꿈치 h₂', value, color: i === 0 ? blue : green}))}/>
-    <line x1="401" x2="747" y1="292" y2="292" stroke={axis} opacity=".75"/>
-    <Label x={401} y={317}>속도항의 일률</Label>
-    <Label x={747} y={317} textAnchor="end" fill={white}>{signed(data.power, 3)} W</Label>
-    <Label x={401} y={341}>운동에너지 변화율</Label>
-    <Label x={747} y={341} textAnchor="end" fill={white}>{signed(data.energyRate, 3)} W</Label>
-  </MechanicsFigure>;
+    <line x1="401" x2="747" y1="297" y2="297" stroke={axis} opacity=".75"/>
+    <Label x={401} y={320}>속도항의 일률</Label>
+    <Label x={747} y={320} textAnchor="end" fill={white}>{signed(data.power, 3)} W</Label>
+    <Label x={401} y={344}>운동에너지 변화율</Label>
+    <Label x={747} y={344} textAnchor="end" fill={white}>{signed(data.energyRate, 3)} W</Label>
+  </Bench>;
 }
 
 const gravityPage = {
   id: 'dynamics-payload-gravity',
   title: '자코비안 전치와 추의 중력 토크',
-  lead: '오른쪽이 +r, 위가 +z이며 관절의 양의 회전은 반시계 방향입니다. 어깨를 35°에 두고 팔꿈치각을 55° 너머로 올리면, 추를 버티는 팔꿈치 토크는 어느 쪽을 향하나요?',
+  purpose: '새 추를 달아도 팔이 처지지 않으려면 관절마다 토크가 얼마나 더 필요한지 구합니다.',
+  lead: '팔꿈치를 55° 너머로 올려 보세요. 팔꿈치 토크의 방향이 바뀌나요?',
   figure: `위팔 ${upper} m · 아래팔 ${lower} m · 말단의 점질량`,
-  reading: "Jᵥ는 관절의 미소 회전을 말단 변위로 옮깁니다. 이 식에서 τg는 추의 무게를 버티려고 모터가 더하는 토크입니다.",
+  reading: 'Jᵥ는 관절의 작은 회전을 끝점의 이동으로 바꿉니다. τg는 모터가 더할 토크입니다.',
+    field: 'Pinocchio의 computeGeneralizedGravity가 로봇 전체의 중력 토크를 줍니다.',
   math: String.raw`\begin{aligned}\delta\mathbf p &= J_v\,\delta\mathbf q,\quad \mathbf F_g=(0,-mg)^\mathsf T \\ \boldsymbol\tau_g &=-J_v^\mathsf T\mathbf F_g\end{aligned}`,
   code: 'force = np.array([0.0, -mass * 9.81])\nJv = jacobian(q)  # 행은 r, z 순서. q의 단위는 rad\ntau_hold = -(Jv.T @ force)',
   controls: [amount('shoulder', '어깨각 q₁', initialShoulder, -90, 90, '°'), elbowAngle(20),
@@ -207,9 +150,9 @@ const gravityPage = {
   compute({shoulder, elbow, mass}) {
     const result = payloadGravity(shoulder, elbow, mass);
     const elbowArm = result.arms[1];
-    let note = '가상일 δW = Fg·δp를 관절 변위로 바꾸면 JᵥᵀFg가 중력 토크가 됩니다. 모터는 추의 중력 토크에 반대 방향으로 토크를 냅니다.';
-    if (mass === 0) note = '추의 질량이 0이라 추로 인한 추가 토크가 없습니다. 링크 자체의 무게는 이 계산에서 제외합니다.';
-    else if (Math.abs(elbowArm) < 1e-9) note = '중력 작용선이 팔꿈치 축을 지나 추로 인한 팔꿈치 토크가 0입니다. 추로 인한 어깨 토크는 어깨에서 작용선까지의 거리에 따라 달라집니다.';
+    let note = '토크는 관절에서 중력이 지나는 선까지의 수평 거리에 비례합니다.';
+    if (mass === 0) note = '추가 없으면 더할 토크도 없습니다. 링크 무게는 뺀 계산입니다.';
+    else if (Math.abs(elbowArm) < 1e-9) note = '추가 팔꿈치 바로 위에 있어 팔꿈치 토크는 0입니다. 어깨에는 여전히 걸립니다.';
     return {...result, metrics: [['어깨 보상 τg,₁', torque(result.compensation[0])],
       ['팔꿈치 보상 τg,₂', torque(result.compensation[1])]], note};
   },
@@ -219,9 +162,11 @@ const gravityPage = {
 const inertiaPage = {
   id: 'dynamics-inertia-coupling',
   title: '관성행렬과 두 관절의 가속 결합',
-  lead: '정지해 있던 팔에서 어깨는 그대로 두고 팔꿈치에만 각가속도를 줍니다. 자세를 접으면서 어깨 모터에 필요한 추가 토크를 편 자세와 비교해 보세요.',
+  purpose: '팔꿈치만 가속해도 어깨 모터가 함께 버텨야 합니다. 두 축이 감당할 가속도를 정합니다.',
+  lead: '팔꿈치를 접어 보세요. 어깨 토크는 편 자세보다 줄어드나요?',
   figure: '정지 상태에서 같은 팔꿈치 가속도를 주는 두 자세',
-  reading: "M의 j번째 열은 j번째 관절에 단위 각가속도를 줄 때 필요한 관절 토크입니다. M₁₂의 부호를 두 자세에서 비교해 보세요.",
+  reading: 'M의 j열은 j번 관절만 가속할 때 모든 관절에 필요한 토크입니다.',
+    field: 'Pinocchio에서는 crba가 이 행렬을 계산합니다.',
   math: String.raw`\begin{aligned}M(q_2) &= \begin{bmatrix} a+2b\cos q_2 & d+b\cos q_2\\ d+b\cos q_2 & d\end{bmatrix}\\ \boldsymbol\tau &= \boldsymbol\tau_g+M\ddot{\mathbf q}\quad(\dot{\mathbf q}=0)\end{aligned}`,
   code: 'c = b * np.cos(q2)  # q2 in radians\nM = np.array([[a + 2*c, d + c], [d + c, d]])\ndelta_tau = M @ np.array([0.0, elbow_accel])\ntau = gravity_hold + delta_tau',
   controls: [elbowAngle(70), amount('accel', '팔꿈치 각가속도 q̈₂', 8, -8, 8, 'rad/s²', .5)],
@@ -230,9 +175,9 @@ const inertiaPage = {
     const matrix = massMatrix(elbow);
     const inertia = multiply(matrix, [0, accel]);
     const baseline = multiply(massMatrix(0), [0, accel]);
-    let note = 'M₁₂가 팔꿈치 각가속도를 어깨 토크로 옮깁니다. 이 토크를 균일 링크와 추를 함께 버티는 중력 보상에 더합니다.';
-    if (accel === 0) note = '두 관절의 각가속도가 모두 0이라 관성 토크가 0입니다. 이 자세에서는 링크와 추의 중력을 버티는 토크가 필요합니다.';
-    else if (matrix[0][1] < 0) note = '팔을 크게 접으면 M₁₂가 음수가 되어 어깨의 추가 토크가 편 자세와 반대 방향을 향합니다. 팔꿈치의 M₂₂는 일정합니다.';
+    let note = '팔꿈치만 가속해도 M₁₂ 때문에 어깨가 함께 버팁니다.';
+    if (accel === 0) note = '가속하지 않으면 관성 토크는 0입니다. 중력을 버티는 토크만 남습니다.';
+    else if (matrix[0][1] < 0) note = '크게 접으면 M₁₂가 음수가 되어 어깨가 반대로 버팁니다.';
     return {matrix, inertia, baseline, metrics: [['결합 관성 M₁₂', `${signed(matrix[0][1], 4)} kg·m²`],
       ['어깨 추가 Δτ₁', torque(inertia[0])], ['팔꿈치 추가 Δτ₂', torque(inertia[1])]], note};
   },
@@ -242,9 +187,11 @@ const inertiaPage = {
 const velocityPage = {
   id: 'dynamics-speed-coupling',
   title: '등속 회전의 코리올리·원심 토크',
-  lead: '각가속도가 0인 순간을 봅니다. 팔꿈치 속도를 0으로 두고 어깨 속도의 부호를 바꿔 보세요. 상대 회전이 멈춘 팔꿈치에도 토크가 필요할까요?',
+  purpose: '같은 자세라도 빨리 움직이면 토크가 더 듭니다. 제어기가 이 항을 미리 더합니다.',
+  lead: '팔꿈치 속도를 0으로 두세요. 그래도 팔꿈치에 토크가 걸리나요?',
   figure: '중력을 보상한 상태에서 관절속도만으로 생기는 토크',
-  reading: "운동방정식 τ = Mq̈ + h + τg에서 h만 남겨 봅니다. b는 링크 길이와 질량으로 정해지는 상수이고 T는 운동에너지입니다.",
+  reading: 'h는 속도 때문에 생기는 토크, b는 길이와 질량으로 정해지는 상수입니다.',
+    field: 'MuJoCo의 qfrc_bias에는 이 항과 중력이 함께 들어 있습니다.',
   math: String.raw`\begin{aligned}\mathbf h &= b\sin q_2\begin{bmatrix}-\dot q_2(2\dot q_1+\dot q_2)\\ \dot q_1^2\end{bmatrix} \\ \dot T &= \dot{\mathbf q}^{\mathsf T}\mathbf h\quad(\ddot{\mathbf q}=0)\end{aligned}`,
   code: 'b = (m2 / 2 + mass_tip) * l1 * l2\na = b * np.sin(q2)  # q2 in radians\nh = a * np.array([-w2 * (2*w1 + w2), w1*w1])\npower = qdot @ h',
   controls: [elbowAngle(60), amount('w1', '어깨 각속도 q̇₁', 2, -3, 3, 'rad/s', .25),
@@ -252,9 +199,9 @@ const velocityPage = {
   motion: {key: 'w1', from: 3, to: -3, seconds: 6},
   compute({elbow, w1, w2}) {
     const result = velocityTerms(elbow, [w1, w2]);
-    let note = 'q₂가 변하면 관성행렬도 바뀝니다. 각속도가 일정할 때 속도항의 일률은 운동에너지의 시간 변화율과 같습니다.';
-    if (elbow === 0 || (w1 === 0 && w2 === 0)) note = '이 순간에는 속도항이 0입니다. 속도항은 팔꿈치각의 sin q₂와 관절속도의 곱에 비례합니다.';
-    else if (w2 === 0) note = '팔꿈치가 상대 회전하지 않아도 어깨 회전의 원심항이 팔꿈치 모터에 걸립니다. 팔꿈치 속도가 0이라 이 토크의 일률은 0입니다.';
+    let note = '속도를 두 배로 하면 이 토크는 네 배가 됩니다.';
+    if (elbow === 0 || (w1 === 0 && w2 === 0)) note = '팔을 펴거나 멈추면 이 토크는 사라집니다.';
+    else if (w2 === 0) note = '어깨만 돌아도 원심력이 팔꿈치를 펴려 합니다. 팔꿈치 모터가 이를 버팁니다.';
     return {...result, metrics: [['어깨 속도항 h₁', torque(result.torque[0])],
       ['팔꿈치 속도항 h₂', torque(result.torque[1])]], note};
   },

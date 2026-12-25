@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import mechanics from './mechanics.js';
 import motion from './motion.js';
 import applied from './applied.js';
+import learning from './learning.js';
+import {cloneRollout} from '../lectures/imitation-model.js';
+import {chunkStream} from '../lectures/policy-model.js';
 import {inverse, shoulderHeight} from '../kinematics.js';
 import {payloadGravity} from '../lectures/dynamics-model.js';
 import {clearance, quinticPeaks} from '../lectures/path-model.js';
@@ -12,7 +15,9 @@ import {data as delay} from '../lectures/delay-model.js';
 import pickPlace from '../lectures/data/six-task.json' with {type: 'json'};
 import payload from '../lectures/data/payload.json' with {type: 'json'};
 
-const labs = [...mechanics, ...motion, ...applied];
+import {pegState} from '../lectures/contact-model.js';
+
+const labs = [...mechanics, ...motion, ...applied, ...learning];
 const rows = key => labs.find(lab => lab.key === key).record.rows;
 const number = value => Number(value.replace('−', '-'));
 
@@ -22,8 +27,8 @@ function matchesReading(text, expected, precision) {
 }
 
 test('each practical has distinct conditions and two independently gradable five-point questions', () => {
-  assert.equal(labs.length, 12);
-  assert.equal(new Set(labs.map(lab => lab.key)).size, 12);
+  assert.equal(labs.length, 15);
+  assert.equal(new Set(labs.map(lab => lab.key)).size, 15);
   for (const lab of labs) {
     assert.ok(lab.reviewId && lab.equipment && lab.objective && lab.steps.length);
     assert.deepEqual(lab.questions.map(q => q.id), ['interpret', 'verify']);
@@ -90,5 +95,28 @@ test('bench logs and numerical grading references come from the matching control
     const run = delay.traces[latency];
     matchesReading(overshoot, run.overshootDeg, .01);
     assert.equal(number(reverse), run.reverseAfterStepMs);
+  }
+});
+
+test('insertion records come from the chamfer model', () => {
+  for (const [stiffness, slid, force] of rows('contact')) {
+    const state = pegState({stiffness: number(stiffness), offset: 1, push: 20});
+    matchesReading(slid, state.slid, .01);
+    matchesReading(force, state.force, .1);
+  }
+});
+
+test('learned-policy records are recomputed from the lecture models', () => {
+  for (const [condition, deviation, nearest] of rows('imitation')) {
+    const run = cloneRollout(condition.startsWith('복구') ? 'recovery' : 'normal', Number.parseFloat(condition.split('· ')[1]));
+    matchesReading(deviation, run.at(-1).deviation, .1);
+    matchesReading(nearest, Math.max(...run.map(p => p.nearest)), .1);
+  }
+  const names = {'멈춤': 'wait', '바로 교체': 'swap', '앞 청크에 맞춤': 'rtc'};
+  for (const [condition, jump, seconds] of rows('vla')) {
+    const [name, latency] = condition.split(' · ');
+    const run = chunkStream(names[name], Number.parseFloat(latency));
+    matchesReading(jump, run.maxSeam, .1);
+    matchesReading(seconds, run.durationMs / 1000, .01);
   }
 });

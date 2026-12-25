@@ -1,16 +1,16 @@
 :root {
   color-scheme: dark;
-  --paper: #10151e;
-  --ink: #ecf2fa;
-  --muted: #a8b7cb;
-  --border: #364358;
-  --surface: #1a2332;
-  --figure: #141d2b;
-  --blue: #9ac5ff;
-  --rust: #ffc19f;
-  --green: #8be9cb;
-  --body-font: "Malgun Gothic", "Noto Sans CJK KR", "Apple SD Gothic Neo", system-ui, sans-serif;
-  --code-font: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --paper: #1c1c1a;
+  --ink: #f2f1ee;
+  --muted: #b6b5b2;
+  --border: #43423f;
+  --surface: #23221f;
+  --figure: #141413;
+  --blue: #7fb8ff;
+  --rust: #ff9f6b;
+  --green: #5fdcb0;
+  --body-font: "Pretendard Variable", Pretendard, "Noto Sans KR", "Malgun Gothic", "Noto Sans CJK KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --code-font: "Cascadia Code", "SFMono-Regular", Consolas, "Pretendard Variable", Pretendard, "Noto Sans KR", "Malgun Gothic", monospace;
 }
 body {
   margin: 0;
@@ -21,7 +21,7 @@ body {
 #root { min-height: 100%; }
 :where(h1,h2,h3,p,dd,dl,pre) { margin: 0; }
 ::selection { background: #314e75; color: var(--ink); }
-.site-head { background: #151c28; border-bottom: 1px solid var(--border); }
+.site-head { background: #1c1b18; border-bottom: 1px solid var(--border); }
 .head-wrap,.page { max-width: 1540px; margin-inline: auto; padding-inline: clamp(20px, 4vw, 66px); }
 .head-wrap {
   min-height: 76px; display: flex; align-items: center; justify-content: space-between;
@@ -30,7 +30,7 @@ body {
 .wordmark { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:800; }
 .brand-mark {
   display:grid; place-items:center; width:30px; height:30px; border-radius:8px;
-  background:#2a4b75; color:#edf4ff; font: 23px/1 var(--code-font);
+  background:#2a4b75; color:#f4f3f0; font: 23px/1 var(--code-font);
 }
 .page { padding-block: clamp(28px, 4vh, 48px) 34px; }
 .page-title { margin-bottom: 25px; }
@@ -82,7 +82,7 @@ body {
 }
 .scene-actions button {
   pointer-events:auto;padding:5px 10px;border:1px solid var(--border);border-radius:6px;
-  background:#1a2332;color:var(--ink);font:inherit;cursor:pointer;
+  background:#23221f;color:var(--ink);font:inherit;cursor:pointer;
 }
 .scene-actions button:focus-visible {outline:2px solid var(--blue);outline-offset:3px}
 .scene-fallback {padding:6px 12px;color:var(--muted);font-size:.85rem}

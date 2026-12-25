@@ -2,8 +2,8 @@ import React from 'react';
 import {clearance, linkRadius, obstacle} from './path-model.js';
 
 export const palette = {
-  blue: '#9ac5ff', rust: '#ffc19f', green: '#8be9cb',
-  muted: '#a8b7cb', grid: '#324055', white: '#f0f5fc', hot: '#ff9b9b',
+  blue: '#7fb8ff', rust: '#ff9f6b', green: '#5fdcb0',
+  muted: '#b6b5b2', grid: '#403f3c', white: '#f5f4f1', hot: '#ff9b9b',
 };
 
 export const samples = (count, transform) =>

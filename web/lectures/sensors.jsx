@@ -1,15 +1,16 @@
 import React from 'react';
 import { LineChart } from '../lecture-ui.jsx';
+import { Split } from '../stage3d.jsx';
 import { kalmanInk, KalmanUpdateVisual } from './kalman-visual.jsx';
 import {
   angleUpdate, backlashTrace, captureKalmanSample, decodeCount, DROPOUT_START, DURATION,
   encodeAngle, ENCODER, filterVelocity, KALMAN_ENCODER, kalmanTrace, rmse, sampleEncoder,
 } from './sensors-model.js';
 
-const blue = '#9ac5ff';
-const rust = '#ffc19f';
-const green = '#8be9cb';
-const gray = '#a8b7cb';
+const blue = '#7fb8ff';
+const rust = '#ff9f6b';
+const green = '#5fdcb0';
+const gray = '#b6b5b2';
 const degrees = (value, digits = 2) => `${value.toFixed(digits)}°`;
 const sigmaText = (value) => degrees(Math.sqrt(value), 3);
 const number = (key, label, initial, min, max, step, unit) => ({
@@ -42,12 +43,40 @@ function CalibrationPlot({ data, values }) {
   );
 }
 
+// The two parts are drawn at true angle: one motor-side tooth inside a slot of the output wheel.
+function BacklashVisual({ data, values }) {
+  const { now, width } = data, cx = 170, cy = 262;
+  const at = (angle, r) => { const a = (90 - angle) * Math.PI / 180; return [cx + r * Math.cos(a), cy - r * Math.sin(a)]; };
+  const sector = (from, to, inner, outer) => {
+    const [a, b, c, d] = [at(from, outer), at(to, outer), at(to, inner), at(from, inner)];
+    return `M${a}A${outer} ${outer} 0 0 1 ${b}L${c}A${inner} ${inner} 0 0 0 ${d}Z`;
+  };
+  const tooth = 5, slot = tooth + width / 2;
+  const touch = now.motor - now.output >= width / 2 - 1e-6 ? 1 : now.motor - now.output <= -width / 2 + 1e-6 ? -1 : 0;
+  return <Split ratio="1fr 1.7fr">
+    <svg viewBox="-48 0 436 336" width="100%" height="100%" role="img" aria-label="모터 쪽 이가 출력축 홈 안에서 움직이는 모습" fontSize="15">
+      <text x="18" y="30" fill="#f5f4f1" fontWeight="650" fontSize="16">{touch ? '이가 닿아 함께 돕니다' : '틈을 지나는 중 · 출력축 정지'}</text>
+      <path d={sector(now.output - 48, now.output - slot, 128, 196)} fill="#8a4f33" stroke={rust}/>
+      <path d={sector(now.output + slot, now.output + 48, 128, 196)} fill="#8a4f33" stroke={rust}/>
+      <path d={sector(now.output - 48, now.output + 48, 196, 214)} fill="#8a4f33" stroke={rust}/>
+      <path d={sector(now.motor - tooth, now.motor + tooth, 60, 188)} fill="#3d5f88" stroke={blue} strokeWidth="1.5"/>
+      <circle cx={cx} cy={cy} r="62" fill="#3d5f88" stroke={blue}/><circle cx={cx} cy={cy} r="12" fill="#141413" stroke={blue}/>
+      {touch !== 0 && width > 0 && <path d={`M${at(now.motor + touch * tooth, 132)}L${at(now.motor + touch * tooth, 186)}`} stroke="#f5f4f1" strokeWidth="5" strokeLinecap="round"/>}
+      <text x={cx} y={cy + 46} fill="#d7e6f8" textAnchor="middle">모터 쪽</text>
+      <text x="18" y="322" fill={rust}>출력축</text><text x="322" y="322" fill="#b6b5b2" textAnchor="end">흰 선 · 닿은 면</text>
+    </svg>
+    <TimePlot data={data} values={values}/>
+  </Split>;
+}
+
 const calibration = {
   id: 'encoder-calibration',
   title: '엔코더 카운트를 관절각으로 바꾸기',
-  lead: '모터축에 붙은 모의 엔코더는 한 바퀴에 1024카운트를 읽습니다. 지그의 0°에서 영점을 맞춘 뒤 양쪽 자세를 움직여 부호와 감속비를 확인하세요.',
+  purpose: '엔코더는 숫자만 셉니다. 영점, 부호, 감속비를 알아야 관절각이 됩니다.',
+  lead: '영점을 230으로 맞춰 보세요. 두 선이 겹치나요?',
   figure: '지그 기준각과 엔코더 환산각',
-  reading: "C는 모터 한 바퀴의 카운트 수, G는 감속비입니다. 영점 n₀를 빼고 축 방향 s를 맞추면 출력축 각도를 얻습니다.",
+  reading: 'C는 모터 한 바퀴의 카운트, G는 감속비, s는 축 방향입니다.',
+    field: '절대 엔코더도 모터나 감속기를 교체하면 영점을 다시 잡습니다.',
   math: String.raw`\theta = \frac{360^\circ\,s(n-n_0)}{C G},\quad G=\left|\frac{\omega_\mathrm{motor}}{\omega_\mathrm{joint}}\right|`,
   code: 'def joint_deg(n, n0, sign, cpr, gear):\n    return 360 * sign * (n - n0) / (cpr * gear)',
   controls: [
@@ -77,7 +106,7 @@ const calibration = {
         ['환산각', degrees(indicated)],
         ['기준각 대비 잔차', degrees(indicated - pose)],
       ],
-      note: '지그 0°의 원시 카운트로 영점을 정합니다. 양쪽에서 잰 기울기의 부호는 축 방향, 크기는 감속비를 검증하는 데 씁니다.',
+      note: '영점이 틀리면 선이 나란히 밀리고, 감속비가 틀리면 기울기가 달라집니다.',
     };
   },
   Visual: CalibrationPlot,
@@ -86,9 +115,11 @@ const calibration = {
 const backlash = {
   id: 'encoder-backlash',
   title: '방향을 바꿀 때 출력축이 멈추는 이유',
-  lead: '모터축의 회전각을 감속비로 나눠 출력축 기준으로 표시했습니다. 2초에서 방향을 바꿀 때 유격을 늘려 보세요. 모터와 출력축은 언제 다시 함께 움직일까요?',
+  purpose: '엔코더값은 같은데 공구가 다른 곳에 멈춘다면 감속기 유격을 의심합니다.',
+  lead: '유격을 늘려 재생해 보세요. 2초에서 방향을 바꾼 뒤 출력축은 언제 따라오나요?',
   figure: '회전 방향 전환 전후의 모터축과 출력축',
-  reading: "u는 모터각을 출력축으로 환산한 값입니다. 직전 출력각 θ가 유격 범위 안에 있으면 출력축은 그 자리에 머뭅니다.",
+  reading: 'u는 모터각을 출력축으로 환산한 값, b는 유격입니다. 틈 안에서는 θ가 그대로입니다.',
+    field: '늘 같은 방향에서 접근하거나 출력축에도 엔코더를 답니다.',
   math: String.raw`\theta_k=\operatorname{clip}\!\left(\theta_{k-1},u_k-\tfrac{b}{2},u_k+\tfrac{b}{2}\right)`,
   code: 'u = motor_deg / gear\nlo, hi = u - width / 2, u + width / 2\noutput = np.clip(previous_output, lo, hi)',
   controls: [timeControl(2.44), number('width', '맞물림 양쪽 사이 유격 b', 5, 0, 14, 0.5, '°')],
@@ -97,7 +128,7 @@ const backlash = {
     const samples = backlashTrace(width);
     const now = nearest(samples, time);
     return {
-      yLabel: '출력축 기준 각도 (°)',
+      now, width, yLabel: '출력축 기준 각도 (°)',
       sampleTime: now.time,
       series: [
         trace(samples, '모터축 환산 실제각 u', 'motor', gray, true),
@@ -109,18 +140,20 @@ const backlash = {
         ['출력축 실제각', degrees(now.output)],
         ['환산각 − 출력각', degrees(now.measured - now.output)],
       ],
-      note: '반대쪽 기어 이가 닿기까지 모터 환산각은 유격 b만큼 변합니다. 같은 모터 환산각에서도 앞서 움직인 방향에 따라 출력각이 달라집니다.',
+      note: '모터가 유격 b만큼 되돌아야 반대쪽 이가 닿습니다.',
     };
   },
-  Visual: TimePlot,
+  Visual: BacklashVisual,
 };
 
 const velocity = {
   id: 'encoder-velocity',
   title: '엔코더 차분과 속도 필터',
-  lead: '사인파를 따라 움직이는 관절에서 모의 엔코더의 표본 두 개로 속도를 구합니다. 분해능이나 측정 잡음을 바꾼 뒤 필터 차단주파수를 내려 봉우리의 높이와 시각을 비교하세요.',
+  purpose: '엔코더에는 속도가 없습니다. 각도 차이로 구하면 잡음이 커지고, 거르면 늦어집니다.',
+  lead: '차단주파수를 내려 보세요. 잡음이 줄 때 봉우리는 얼마나 늦어지나요?',
   figure: '실제 각속도, 후진 차분과 저역통과 결과',
-  reading: "zₖ는 지금 읽은 각도입니다. 각도 변화량을 표본 간격 Δt로 나눈 dₖ를 직전 추정값과 섞고, 차단주파수 fc로 그 비율을 정합니다.",
+  reading: 'dₖ는 두 표본의 각도 차를 Δt로 나눈 값입니다. fc가 낮을수록 천천히 따라갑니다.',
+    field: '제동이 늦으면 속도 필터의 차단주파수부터 확인합니다.',
   math: String.raw`\begin{aligned}
     d_k &= (z_k-z_{k-1})/\Delta t \\
     \hat{\omega}_k &= \hat{\omega}_{k-1}+
@@ -152,7 +185,7 @@ const velocity = {
         ['현재 필터 추정', filtered],
         ['필터 추정 RMSE (1–6 s)', `${rmse(samples, 'filtered', 'velocity', 1).toFixed(1)} °/s`],
       ],
-      note: '차분은 각도 오차도 표본 간격으로 나눕니다. 차단주파수를 낮추면 빠른 변동이 줄고 실제 속도 0.5 Hz 성분의 위상이 늦어집니다.',
+      note: '각도 잡음을 짧은 시간으로 나누니 속도에서는 크게 보입니다.',
     };
   },
   Visual: TimePlot,
@@ -177,9 +210,11 @@ function kalmanExperiment({ time, outage, q, r }) {
 const prediction = {
   id: 'encoder-kalman-prediction',
   title: '측정이 끊긴 동안 각도 예측하기',
-  lead: '25 Hz로 읽는 모의 엔코더가 2초부터 잠시 끊깁니다. 마지막으로 추정한 속도로 각도를 예측할 때, 누락 구간을 늘리면 사인파의 어느 부분에서 오차가 커질까요?',
+  purpose: '엔코더가 잠깐 끊겨도 제어기는 각도가 필요합니다. 마지막 속도로 이어서 예측합니다.',
+  lead: '누락 구간을 늘려 보세요. 사인파의 어디에서 오차가 가장 커지나요?',
   figure: '각도 표본 누락과 등속 모델의 예측',
-  reading: "상태 x에 각도와 속도를 함께 넣습니다. 위첨자 −는 측정 전 예측값, +는 측정을 반영한 값입니다.",
+  reading: 'x에는 각도와 속도가 함께 있습니다. −는 측정 전, +는 측정을 반영한 뒤입니다.',
+    field: '누락이 길어지면 예측에 기대지 말고 멈추게 합니다.',
   math: String.raw`\begin{aligned}
     x_k^- &= A x_{k-1}^+,\quad
     x=[\theta,\omega]^\mathsf T \\
@@ -204,8 +239,8 @@ const prediction = {
         ['추정각 − 실제각', degrees(now.estimated - now.angle)],
       ],
       note: now.measured === null
-        ? '이번 표본에서는 예측 단계만 수행합니다. 실제각은 사인파로 계속 움직이지만 필터는 누락 직전의 추정 속도를 유지합니다.'
-        : '엔코더 표본이 들어오면 측정각과 예측각의 차이로 각도와 속도를 함께 보정합니다. 실제각은 모의 실험에서 오차를 계산하는 기준입니다.',
+        ? '측정이 없어 마지막 속도로만 갑니다. 실제각은 그사이 방향을 바꿉니다.'
+        : '측정이 들어오면 예측과의 차이로 각도와 속도를 함께 고칩니다.',
     };
   },
   Visual: TimePlot,
@@ -214,9 +249,11 @@ const prediction = {
 const covariance = {
   id: 'encoder-kalman-covariance',
   title: '칼만 필터의 공분산과 측정 가중치',
-  lead: '2초의 누락 구간과 측정 재개 시점을 넘겨 보세요. 가속도 잡음 세기 q와 입력한 측정 분산 R을 바꿔 각도 불확실성과 측정 가중치가 어떻게 달라지는지 비교하세요.',
+  purpose: '센서가 돌아왔을 때 예측과 측정 중 어느 쪽을 더 믿을지 불확실성으로 정합니다.',
+  lead: 'R을 키워 보세요. 측정이 돌아온 순간의 가중치는 어떻게 바뀌나요?',
   figure: '표본마다 예측과 보정 후의 각도 표준편차',
-  reading: "P의 첫 대각 성분은 각도 추정 오차의 분산입니다. 같은 예측에서 측정 분산 R을 키우면 새 표본에 주는 가중치가 줄어듭니다.",
+  reading: 'P는 추정 오차의 분산, R은 측정 분산, K는 새 측정에 주는 가중치입니다.',
+    field: 'R은 멈춘 상태의 로그에서 재고, Q는 움직이며 맞춥니다.',
   math: String.raw`\begin{aligned}
     P^-&=APA^\mathsf T+Q,\quad
     Q=q\begin{bmatrix}\Delta t^3/3&\Delta t^2/2\\\Delta t^2/2&\Delta t\end{bmatrix} \\
@@ -242,7 +279,7 @@ const covariance = {
         ['표본 처리 후 각도 표준편차', sigmaText(now.p00)],
         ['각도 보정 가중치 Kθ', now.gain === null ? '보정 생략' : now.gain.toFixed(3)],
       ],
-      note: 'q를 키우면 다음 상태의 예측 분산이 커집니다. 같은 예측 분산에서 R을 키우면 측정 가중치가 작아집니다. 모의 엔코더의 각도 잡음은 표준편차 0.6°를 고정했습니다.',
+      note: 'q가 크면 예측을 덜 믿고, R이 크면 측정을 덜 믿습니다.',
     };
   },
   Visual: TimePlot,
@@ -252,9 +289,11 @@ const capturedSample = captureKalmanSample();
 const updateLesson = {
   id: 'encoder-kalman-update',
   title: '칼만 보정 한 번을 분포로 읽기',
-  lead: '측정이 계속 들어온 모의 실험에서 2.00초 표본을 꺼냈습니다. 측정 분산 R을 바꿔 보정된 각도가 어느 쪽에 가까워지고 분포 폭이 얼마나 줄어드는지 살펴보세요.',
+  purpose: '측정 하나가 들어온 순간, 각도와 확신이 어떻게 바뀌는지 봅니다.',
+  lead: 'R을 줄여 보세요. 보정한 각도는 어느 쪽으로 다가가나요?',
   figure: '표본 하나로 각도 추정이 바뀌는 과정',
-  reading: '예측과 측정각을 고정하고 이 표본의 R만 바꿉니다. 조작 단계는 같은 표본에서 계산을 펼쳐 보이는 순서입니다. 곡선은 전체 상태에서 각도 성분만 보여 줍니다.',
+  reading: '같은 표본에서 R만 바꿉니다. 초록 분포가 둘을 합친 결과입니다.',
+    field: 'robot_localization 같은 융합 패키지도 이 식을 상태 여러 개에 적용합니다.',
   math: String.raw`\begin{aligned}
     K_\theta &= \frac{{\color{${kalmanInk.prior}}P_{\theta\theta}^-}}
        {{\color{${kalmanInk.prior}}P_{\theta\theta}^-}+{\color{${kalmanInk.measure}}R}} \\
@@ -282,10 +321,10 @@ const updateLesson = {
     const sample = capturedSample;
     const update = angleUpdate(sample.priorAngle, sample.priorVariance, sample.measured, r);
     const note = phase < .24
-      ? '파란 곡선의 중심은 예측각입니다. 폭은 다음 측정값을 받기 직전 각도 추정의 불확실성을 나타냅니다.'
+      ? '파란 분포는 측정 전의 예측입니다. 넓을수록 확신이 적습니다.'
       : phase <= 1.20
-        ? '측정 우도는 가정한 각도에서 이 측정값이 나올 가능성을 나타냅니다. 주황색 화살표가 예측각에서 측정각까지의 잔차입니다.'
-        : '초록색 화살표는 잔차에 가중치 Kθ를 곱한 보정량입니다. 예측 분포에 측정 우도를 곱하고 면적을 1로 맞추면 보정 후 분포가 됩니다.';
+        ? '주황 화살표가 예측과 측정의 차이입니다.'
+        : '차이의 일부만 따라갑니다. 합친 분포는 둘보다 좁습니다.';
     return {
       sample, update, note,
       metrics: [

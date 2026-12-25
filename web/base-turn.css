@@ -1,6 +1,6 @@
 .turn-page { padding-block-start: clamp(28px, 5vh, 64px); }
 .turn-lesson {
-  --turn-accent: #94e9cc;
+  --turn-accent: #5fdcb0;
   display: grid;
   grid-template-columns: minmax(290px, .84fr) minmax(0, 1.46fr);
   grid-template-rows: max-content 1fr auto;
@@ -38,7 +38,7 @@
   border-radius: 50%; border: 1px solid currentColor;
 }
 .prediction-options label:hover span { border-color: var(--muted); }
-.prediction-options input:checked + span { color: var(--turn-accent); border-color: var(--turn-accent); background: #1c342f; }
+.prediction-options input:checked + span { color: var(--turn-accent); border-color: var(--turn-accent); background: #302f2c; }
 .prediction-options input:checked + span::before { border-width: 4px; }
 .prediction-options input:focus-visible + span, .turn-play:focus-visible {
   outline: 2px solid var(--blue); outline-offset: 3px;
@@ -47,7 +47,7 @@
 .turn-play {
   display: inline-flex; justify-content: center; align-items: center; gap: 9px; min-height: 44px;
   padding: 9px 18px; border-radius: 8px; border: 0; cursor: pointer;
-  font: 700 1rem/1.45 var(--body-font); color: #102522; background: var(--turn-accent);
+  font: 700 1rem/1.45 var(--body-font); color: #21201d; background: var(--turn-accent);
 }
 .turn-play:hover { background: #b8f3de; }
 .turn-play svg { fill: currentColor; }
@@ -68,7 +68,7 @@
 .turn-coordinates tbody i { font: 600 1rem var(--code-font); }
 .turn-coordinates td { font: 1.05rem/1.4 var(--code-font); font-variant-numeric: tabular-nums; }
 .turn-coordinates td:first-of-type { color: var(--muted); }
-.turn-coordinates .height-result { color: var(--turn-accent); background: #1a312f; }
+.turn-coordinates .height-result { color: var(--turn-accent); background: #2d2c29; }
 .height-result td:first-of-type { color: inherit; }
 .turn-feedback:not(:empty) { margin-top: 14px; }
 .turn-feedback strong { font-size: 1rem; color: var(--turn-accent); }
@@ -79,17 +79,17 @@
 .turn-visual .arm-canvas { height: clamp(300px, 43vh, 510px); }
 .top-trace {
   position: absolute; top: 14px; right: 14px; width: clamp(106px, 22%, 152px);
-  margin: 0; padding: 10px 11px 8px; border: 1px solid #455668; border-radius: 9px;
-  background: #15202def; pointer-events: none; color: var(--muted);
+  margin: 0; padding: 10px 11px 8px; border: 1px solid #555451; border-radius: 9px;
+  background: #201f1cef; pointer-events: none; color: var(--muted);
 }
 .top-trace figcaption { color: var(--ink); font-size: .8rem; font-weight: 650; }
 .top-trace svg { display: block; width: 100%; aspect-ratio: 1; overflow: visible; }
 .top-trace svg text { fill: var(--muted); font: 12px var(--code-font); }
-.trace-axis { stroke: #647689; stroke-width: 1; fill: none; }
-.trace-origin { fill: #8494a5; }
-.trace-radius { stroke: #90a4b5; stroke-dasharray: 3 3; }
+.trace-axis { stroke: #757471; stroke-width: 1; fill: none; }
+.trace-origin { fill: #93928f; }
+.trace-radius { stroke: #a2a19e; stroke-dasharray: 3 3; }
 .trace-path { fill: none; stroke: var(--turn-accent); stroke-width: 2.3; }
-.trace-start { stroke: var(--ink); stroke-width: 1.7; fill: #15202d; }
+.trace-start { stroke: var(--ink); stroke-width: 1.7; fill: #201f1c; }
 .trace-tip { fill: var(--turn-accent); }
 .trace-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; font-size: .73rem; }
 .trace-key span { display: inline-flex; align-items: center; gap: 4px; }

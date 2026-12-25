@@ -81,9 +81,11 @@ function ViaContinuity({values}) {
 export default [
   {
     id: 'joint-cartesian-path', title: '관절의 직선과 공구의 직선',
-    lead: '두 경로는 같은 자세에서 시작하고 끝납니다. 중간에서 멈추고, 어깨와 팔꿈치 각도를 선형으로 바꾼 경로가 작업 평면에서도 직선인지 확인하세요.',
+    purpose: '좁은 홈에서 공구를 곧게 빼려면 도착점뿐 아니라 중간 길도 정해야 합니다.',
+    lead: '절반에서 멈춰 보세요. 두 팔 끝은 얼마나 떨어져 있나요?',
     figure: '어깨 기준 작업 평면의 팔 끝 경로',
-    reading: "s는 0에서 1까지의 경로 진행률입니다. q는 관절각 쌍, p는 어깨 기준 팔 끝 위치입니다.",
+    reading: 's는 진행률, q는 관절각, p는 팔 끝 위치입니다.',
+    field: '로봇 언어의 MoveJ와 MoveL, MoveIt Pilz 플래너의 PTP와 LIN이 이 둘입니다.',
     math: String.raw`\begin{aligned}q_J(s)&=(1-s)q_A+s q_B\\p_J(s)&=\operatorname{FK}(q_J(s))\\p_C(s)&=(1-s)p_A+s p_B\end{aligned}`,
     code: 'q_joint = (1 - s) * q_start + s * q_end\np_joint = fk(q_joint)\np_cart = (1 - s) * p_start + s * p_end\nq_cart = ik(p_cart, elbow_sign=1)',
     controls: [
@@ -102,17 +104,19 @@ export default [
           ['현재 팔 끝 사이 거리', metric(difference * 1000, 'mm')],
         ],
         note: difference < 1e-8
-          ? '출발과 도착에서는 두 방법이 같은 자세를 만듭니다. 중간으로 옮겨 팔 끝 사이 거리를 보세요.'
-          : 'FK의 사인과 코사인 항으로 관절 보간의 팔 끝은 곡선을 따릅니다. 직교 보간은 직선 위 각 점에서 팔꿈치각이 양수인 IK 해를 고릅니다.',
+          ? '양 끝에서는 두 방법이 같은 자세입니다. 가운데를 보세요.'
+          : '관절을 고르게 움직이면 팔 끝은 휘어집니다. 곧게 가려면 매 순간 IK를 풉니다.',
       };
     },
     Visual: Interpolation,
   },
   {
     id: 'quintic-time-scaling', title: '같은 회전에 다른 이동 시간',
-    lead: '어깨를 0°에서 90°까지 돌립니다. 이동 시간을 줄이면 속도와 가속도 중 어느 한계에 먼저 닿는지 바꿔 보세요.',
+    purpose: '같은 동작을 몇 초까지 줄일 수 있는지는 관절의 속도와 가속도 한계가 정합니다.',
+    lead: '이동 시간을 줄여 보세요. 속도와 가속도 중 무엇이 먼저 넘나요?',
     figure: '5차 시간 스케일링과 관절 한계',
-    reading: "T는 이동 시간입니다. 이 5차식은 출발점과 도착점에서 속도와 가속도를 모두 0으로 맞춥니다.",
+    reading: 'T는 이동 시간입니다. 양 끝에서 속도와 가속도가 모두 0인 식입니다.',
+    field: 'Ruckig과 TOPP-RA가 한계 안에서 가장 빠른 시간을 계산해 줍니다.',
     math: String.raw`\begin{aligned}u&=t/T,\quad s(u)=10u^3-15u^4+6u^5\\\dot q&=\Delta q\,s'(u)/T,\quad \ddot q=\Delta q\,s''(u)/T^2\end{aligned}`,
     code: 'u = t / T\nq = dq * (10*u**3 - 15*u**4 + 6*u**5)\nqd = dq * 30*u**2 * (1-u)**2 / T\nqdd = dq * 60*u*(1-u)*(1-2*u) / T**2',
     controls: [
@@ -131,16 +135,18 @@ export default [
           ['최대 가속도 크기 / 한계', `${peaks.acceleration.toFixed(1)} / ${accelerationLimit} °/s²`],
           ['계획 판정', speedOK && accelerationOK ? '두 한계 충족' : speedOK ? '가속도 초과' : accelerationOK ? '속도 초과' : '속도·가속도 초과'],
         ],
-        note: `이 모델의 최소 이동 시간은 ${shortestDuration.toFixed(3)} s입니다. 같은 90° 회전에서 최대 속도는 1/T, 최대 가속도 크기는 1/T²에 비례합니다.`,
+        note: `한계를 지키는 가장 짧은 시간은 ${shortestDuration.toFixed(2)}초입니다. 시간을 반으로 줄이면 가속도는 네 배가 됩니다.`,
       };
     },
     Visual: TimeScaling,
   },
   {
     id: 'via-point-continuity', title: '경유점 앞뒤의 속도',
-    lead: '어깨가 2초에 35°를 지나 4초에 90°에 도착합니다. 2초 부근에서 각도와 속도를 번갈아 보며 두 연결 방식의 차이를 찾으세요.',
+    purpose: '경유점에서 속도가 갑자기 바뀌면 모터가 튑니다. 앞뒤 구간의 속도를 맞춥니다.',
+    lead: '속도 그래프의 2초를 보세요. 어느 방식이 끊기나요?',
     figure: '같은 경유각을 지나는 두 시간 배치',
-    reading: "2⁻와 2⁺는 경유 시각에 왼쪽과 오른쪽에서 다가간 값입니다. 양쪽 기울기가 같아야 속도가 이어집니다.",
+    reading: '2⁻와 2⁺는 경유점 직전과 직후입니다. 두 속도가 같아야 이어집니다.',
+    field: '멈추지 않고 지나가려면 블렌드 반경(zone)을 줍니다.',
     math: String.raw`\begin{aligned}\dot q_{\rm lin}(2^-)&=17.5\ ^\circ/\mathrm{s},\quad \dot q_{\rm lin}(2^+)=27.5\ ^\circ/\mathrm{s}\\\dot q_{\rm quintic}(2^-)&=\dot q_{\rm quintic}(2^+)=0\end{aligned}`,
     code: 'q0, dq, t0 = (0, 35, 0) if t < 2 else (35, 55, 2)\nu = (t - t0) / 2\nq_lin = q0 + dq * u\nq_stop = q0 + dq * (10*u**3 - 15*u**4 + 6*u**5)',
     controls: [
@@ -159,7 +165,7 @@ export default [
             : values.signal === 'velocity' ? metric(linear.velocity, '°/s') : metric(linear.position, '°')],
           ['경유점에서 정지', values.signal === 'velocity' ? metric(stop.velocity, '°/s') : metric(stop.position, '°')],
         ],
-        note: '두 방식 모두 35°를 지나지만 선형 연결의 기울기는 그 자리에서 바뀝니다. 구간마다 5차식으로 잇고 경계 속도와 가속도를 0으로 두면 둘 다 연속입니다.',
+        note: '선형 연결은 2초에서 속도가 뜁니다. 5차식은 멈췄다 가므로 이어집니다.',
       };
     },
     Visual: ViaContinuity,

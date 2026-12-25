@@ -1,8 +1,8 @@
 import React, {useLayoutEffect, useRef} from 'react';
 import {forward, lower, radians, shoulderHeight, targetRange, upper} from './kinematics.js';
 
-const ink = '#e3ebf6', muted = '#a8b7cb', grid = '#2b3950', axisColor = '#697e9b';
-const jointFill = '#202d40', armA = '#86b6ff', armB = '#f4aa82', tip = '#7ae4bd';
+const ink = '#ebeae7', muted = '#b6b5b2', grid = '#393835', axisColor = '#7d7c79';
+const jointFill = '#2d2c29', armA = '#86b6ff', armB = '#f4aa82', tip = '#7ae4bd';
 
 function line(ctx, from, to, color, width = 1, dash = []) {
   ctx.beginPath();
@@ -33,7 +33,7 @@ function circle(ctx, [x, y], radius, fill, stroke, width = 1) {
 function text(ctx, label, [x,y], color = muted, align = 'left') {
   ctx.fillStyle = color;
   const size = Math.max(13, Math.min(22, ctx.canvas.clientHeight / 32));
-  ctx.font = `600 ${size}px "Malgun Gothic", "Noto Sans CJK KR", system-ui`;
+  ctx.font = `600 ${size}px Pretendard, "Noto Sans KR", "Malgun Gothic", system-ui`;
   ctx.textAlign = align;
   ctx.fillText(label, x, y);
 }
@@ -88,7 +88,7 @@ function projection(w, h, view, yaw) {
   return {scale, center, point, c, s};
 }
 
-export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget, sweepStart}) {
+export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget, sweepStart, showArm = true, velocity}) {
   const canvas = useCanvas((ctx, w, h) => {
     const {scale, center, point, c, s} = projection(w, h, view, q[0]);
     const weight = Math.max(1, Math.min(1.75, h / 490));
@@ -129,7 +129,7 @@ export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget
       const maxReach = upper+lower;
       const minReach = Math.abs(upper-lower);
       circle(ctx, center, maxReach*scale, '#304d7040', '#87a8d5', 1.5);
-      circle(ctx, center, minReach*scale, '#141d2b', '#87a8d5', 1.5);
+      circle(ctx, center, minReach*scale, '#141413', '#87a8d5', 1.5);
     }
     if (alternative) {
       const [origin, joint, end] = forward(alternative).points.map(point);
@@ -137,14 +137,17 @@ export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget
       line(ctx, joint, end, muted, 3, [5,6]);
       circle(ctx, joint, 5, jointFill, muted, 2);
     }
-    const [base, joint, end] = forward(q).points.map(point);
+    const pose = forward(q).points;
+    const [base, joint, end] = pose.map(point);
     if (lesson === 'fk' && step === 2 && side) {
       const drop = [end[0],base[1]];
       line(ctx, end, drop, tip, 2, [5,5]);
       line(ctx, base, drop, tip, 2, [5,5]);
     }
-    line(ctx, base, joint, armA, 16*weight);
-    line(ctx, joint, end, armB, 13*weight);
+    if (showArm) {
+      line(ctx, base, joint, armA, 16*weight);
+      line(ctx, joint, end, armB, 13*weight);
+    }
     if (top && sweepStart && sweepStart[0] !== q[0]) {
       const start = point(forward(sweepStart).points[2]);
       const radius = Math.hypot(start[0] - base[0], start[1] - base[1]);
@@ -165,14 +168,29 @@ export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget
         angle(ctx, joint, q[1], q[2], 'q₃', armB);
       }
     }
-    circle(ctx, base, 9*weight, jointFill, ink, 2);
-    circle(ctx, joint, 8*weight, jointFill, ink, 2);
-    circle(ctx, end, 7*weight, tip, jointFill, 2);
-    if (!target) text(ctx, '팔 끝', [Math.min(end[0]+14*weight,w-55), Math.max(25,end[1]-12)], tip);
+    if (showArm) {
+      circle(ctx, base, 9*weight, jointFill, ink, 2);
+      circle(ctx, joint, 8*weight, jointFill, ink, 2);
+      circle(ctx, end, 7*weight, tip, jointFill, 2);
+      if (!target) text(ctx, '팔 끝', [Math.min(end[0]+14*weight,w-55), Math.max(25,end[1]-12)], tip);
+    }
+    if (velocity) {
+      const arrow = point(pose[2].map((coordinate, i) => coordinate + velocity[i] * .44));
+      const [dx, dy] = arrow.map((coordinate, i) => coordinate - end[i]);
+      const length = Math.hypot(dx, dy);
+      if (length > 1) {
+        const head = Math.min(9, length * .42);
+        const ux = dx / length, uy = dy / length;
+        line(ctx, end, arrow, armB, 2);
+        line(ctx, arrow, [arrow[0] - head*(ux + .45*uy), arrow[1] - head*(uy - .45*ux)], armB, 2);
+        line(ctx, arrow, [arrow[0] - head*(ux - .45*uy), arrow[1] - head*(uy + .45*ux)], armB, 2);
+      }
+    }
     if (target) {
-      const p = waist(target.r, target.z);
-      circle(ctx, p, 12*weight, null, tip, 2);
-      text(ctx, '목표', [Math.min(p[0]+16*weight,w-52),Math.max(25,p[1]-12)], tip);
+      const p = target.x === undefined ? waist(target.r, target.z) : point([target.x, target.y, target.z]);
+      const color = target.x === undefined ? tip : armB;
+      circle(ctx, p, 12*weight, null, color, 2);
+      text(ctx, '목표', [Math.min(p[0]+16*weight,w-52),Math.max(25,p[1]-12)], color);
     }
   });
 
@@ -187,8 +205,11 @@ export function ArmDiagram({q, alternative, target, step, lesson, view, onTarget
     });
   }
 
+  const label = velocity ? '팔 끝의 속도와 로봇팔 자세'
+    : lesson === 'fk' ? '관절각과 팔 끝 위치를 표시한 로봇팔'
+    : showArm ? '목표점과 로봇팔 자세' : '팔이 닿을 수 없는 목표점';
   return <canvas className={onTarget ? 'arm-canvas pickable' : 'arm-canvas'} ref={canvas} onClick={pick}
-    role="img" aria-label={lesson === 'fk' ? '관절각과 팔 끝 위치를 표시한 로봇팔' : '목표점과 그 점에 닿는 로봇팔 자세'} />;
+    role="img" aria-label={label} />;
 }
 
 export function CoordinatePlot({q}) {
@@ -201,7 +222,7 @@ export function CoordinatePlot({q}) {
       text(ctx,String(n),[left-6,y(n)+4],muted,'right');
     }
     for (const deg of [-180,-90,0,90,180]) text(ctx,deg+'°',[x(deg),h-6],muted,'center');
-    line(ctx,[x(q[0]),top],[x(q[0]),bottom],'#7d8a9e',1,[4,4]);
+    line(ctx,[x(q[0]),top],[x(q[0]),bottom],'#8a8986',1,[4,4]);
     [armA,armB,tip].forEach((color,index)=>{
       ctx.beginPath();
       ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(index===2?[6,4]:[]);

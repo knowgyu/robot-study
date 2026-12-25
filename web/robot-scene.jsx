@@ -3,14 +3,15 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {ArmDiagram} from './diagrams.jsx';
+import {createOverlay, frameView} from './overlay3d.js';
 import {forward, lower, radians, shoulderHeight, targetRange, upper} from './kinematics.js';
 
 const up = new THREE.Vector3(0, 0, 1);
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const floor = 0x111b28;
-const blue = 0x5b95e9;
-const orange = 0xe08655;
-const mint = 0x76efc1;
+const floor = 0x141413;
+const blue = 0x4f93f0;
+const orange = 0xf0793a;
+const mint = 0x5fdcb0;
 const clamp = (value,[min,max]) => Math.min(max, Math.max(min,value));
 
 function buildScene(host) {
@@ -33,23 +34,27 @@ function buildScene(host) {
   controls.maxPolarAngle = Math.PI * .54;
   controls.minPolarAngle = .14;
   let showingReach = false;
+  let closeUp = false;
+  let view = null;
 
   function home() {
+    if(view)return frameView(camera,controls,view);
     controls.target.set(.10,0,showingReach ? .52 : .45);
-    const distance = Math.max(showingReach ? 2.05 : 1.82, 1.73 / camera.aspect);
+    if(closeUp)controls.target.set(.05,0,.43);
+    const distance = Math.max(closeUp ? 1.52 : showingReach ? 2.05 : 1.82, 1.73 / camera.aspect);
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(1.2,-1.95,1.05).normalize(),distance);
     controls.update();
   }
 
-  const hemi = new THREE.HemisphereLight(0xdbe9ff,0x435273,2.0);
-  const key = new THREE.DirectionalLight(0xffeee0,2.65);
+  const hemi = new THREE.HemisphereLight(0xeef2f7,0x4a4a4c,1.65);
+  const key = new THREE.DirectionalLight(0xffeee0,2.2);
   key.position.set(1.7,-2.2,3);
   key.castShadow = true;
   key.shadow.mapSize.set(1024,1024);
   Object.assign(key.shadow.camera,{left:-1.1,right:1.1,top:1.15,bottom:-1.15,near:.1,far:7});
   key.shadow.bias = -.0002;
   key.shadow.normalBias = .015;
-  const fill = new THREE.DirectionalLight(0x6eabff,1.4);
+  const fill = new THREE.DirectionalLight(0xc9d6e6,1.15);
   fill.position.set(-1.3,1.5,1.2);
   scene.add(hemi,key,fill);
 
@@ -59,10 +64,10 @@ function buildScene(host) {
     track.add(material);
     return material;
   }
-  const shell = standard(0xe1e8f0,.35,.22);
-  const graphite = standard(0x344355,.39,.24);
-  const dark = standard(0x111b2a,.53,.16);
-  const silver = standard(0xbac9d9,.32,.48);
+  const shell = standard(0xe8e7e4,.35,.22);
+  const graphite = standard(0x42413e,.39,.24);
+  const dark = standard(0x1b1a17,.53,.16);
+  const silver = standard(0xc8c7c4,.32,.48);
   const shoulderPaint = standard(blue,.34,.25);
   const elbowPaint = standard(orange,.35,.22);
   const endpoint = new THREE.MeshBasicMaterial({color:mint});
@@ -86,9 +91,10 @@ function buildScene(host) {
     return mesh(new RoundedBoxGeometry(...size,3,radius),material,parent,position);
   }
 
-  const ground = mesh(new THREE.PlaneGeometry(30,30),standard(floor,.86,0),scene,[0,0,-.012]);
+  const ground = mesh(new THREE.PlaneGeometry(30,30),new THREE.ShadowMaterial({opacity:.42}),scene,[0,0,-.012]);
+  track.add(ground.material);
   ground.castShadow = false;
-  const grid = new THREE.GridHelper(4,40,0x45617d,0x31455c);
+  const grid = new THREE.GridHelper(4,40,0x45617d,0x43423f);
   grid.rotateX(Math.PI/2);
   grid.position.z=-.010;
   grid.material.transparent=true;
@@ -183,11 +189,17 @@ function buildScene(host) {
 
   const target = new THREE.Group();
   scene.add(target);
-  const ring = mesh(new THREE.TorusGeometry(.028,.0035,10,48),endpoint,target);
+  const goalMaterial = new THREE.MeshBasicMaterial({color:mint});
+  track.add(goalMaterial);
+  const ring = mesh(new THREE.TorusGeometry(.028,.0035,10,48),goalMaterial,target);
   ring.rotation.x=Math.PI/2;
   ring.castShadow=false;
-  const mark = mesh(new THREE.SphereGeometry(.006,12,8),endpoint,target);
+  const mark = mesh(new THREE.SphereGeometry(.006,12,8),goalMaterial,target);
   mark.castShadow=false;
+
+  const velocityArrow = new THREE.ArrowHelper(up, new THREE.Vector3(), .1, 0xff9f6b);
+  const velocityDirection = new THREE.Vector3();
+  scene.add(velocityArrow);
 
   function guides(points,material) {
     const geometry = new THREE.BufferGeometry().setFromPoints(points);
@@ -201,7 +213,7 @@ function buildScene(host) {
   const other = guides([new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()],
     new THREE.LineDashedMaterial({color:0x9db9dd,dashSize:.018,gapSize:.013}));
   const elbowBase = guides([new THREE.Vector3(),new THREE.Vector3()],
-    new THREE.LineDashedMaterial({color:0xffc19f,dashSize:.018,gapSize:.012}));
+    new THREE.LineDashedMaterial({color:0xff9f6b,dashSize:.018,gapSize:.012}));
   const elbowArc = guides(Array.from({length:33},()=>new THREE.Vector3()),
     new THREE.LineBasicMaterial({color:0xffbd8d}));
   elbowBase.material.depthTest=false;
@@ -236,6 +248,7 @@ function buildScene(host) {
     group.rotation.set(0,-pitch,yaw,'ZYX');
   }
   const ray = new THREE.Raycaster();
+  const overlay = createOverlay(scene,host);
 
   let frame = 0;
   function draw() {
@@ -243,6 +256,7 @@ function buildScene(host) {
     frame=requestAnimationFrame(()=>{
       frame=0;
       renderer.render(scene,camera);
+      overlay.place(camera);
     });
   }
   function resize() {
@@ -251,6 +265,7 @@ function buildScene(host) {
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
     renderer.setSize(width,height,false);
+    if(view)home();
     draw();
   }
   const observer = new ResizeObserver(resize);
@@ -261,7 +276,12 @@ function buildScene(host) {
 
   return {
     home,
-    update({q,alternative,target:goal,lesson,step,sweepStart}) {
+    update({q,alternative,target:goal,lesson,step,sweepStart,showArm=true,velocity,items,labels,framing}) {
+      if(JSON.stringify(framing ?? null)!==JSON.stringify(view)) {
+        view=framing ?? null;
+        home();
+      }
+      overlay.update(items,labels);
       const [a,b,c]=forward(q).points.map(v=>new THREE.Vector3(...v));
       const [yaw,lift,bend]=q.map(angle=>angle*radians);
       tower.rotation.z=yaw;
@@ -272,13 +292,31 @@ function buildScene(host) {
       placeLink(upperLink,a,yaw,lift);
       placeLink(lowerLink,b,yaw,lift+bend);
       tcp.position.copy(c);
+      shoulder.visible=elbow.visible=upperLink.visible=lowerLink.visible=tcp.visible=showArm;
+      const cartesianGoal=goal?.x!==undefined;
+      const belowGround=Math.min(goal?.z ?? 0,showArm ? b.z : 0,showArm ? c.z : 0)<0;
+      ground.visible=!(belowGround && (cartesianGoal || velocity));
       updateSweep(sweepStart,q,yaw);
       target.visible=Boolean(goal);
-      if(goal)target.position.set(goal.r,-.008,goal.z);
+      if(goal) {
+        target.position.set(goal.x ?? goal.r,goal.y ?? -.008,goal.z);
+        target.rotation.z=cartesianGoal ? yaw : 0;
+        goalMaterial.color.setHex(cartesianGoal ? 0xff9f6b : mint);
+      }
+      const speed=velocity ? velocityDirection.fromArray(velocity).length() : 0;
+      velocityArrow.visible=speed>1e-8;
+      if(velocityArrow.visible) {
+        const length=speed*.44;
+        const head=Math.min(.045,length*.4);
+        velocityArrow.position.copy(c);
+        velocityArrow.setDirection(velocityDirection.divideScalar(speed));
+        velocityArrow.setLength(length,head,head*.65);
+      }
       workPlane.visible=lesson==='ik';
       reach.visible=lesson==='ik' && step===2;
-      if(reach.visible!==showingReach) {
+      if(reach.visible!==showingReach || closeUp!==(lesson==='map')) {
         showingReach=reach.visible;
+        closeUp=lesson==='map';
         home();
       }
       other.visible=Boolean(alternative);
@@ -319,6 +357,8 @@ function buildScene(host) {
       observer.disconnect();
       controls.dispose();
       key.shadow.dispose();
+      velocityArrow.dispose();
+      overlay.dispose();
       for(const resource of track)resource.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
@@ -359,8 +399,8 @@ export function RobotScene(props) {
       onPointerDown={event=>{pointer.current=[event.clientX,event.clientY];}} onPointerUp={end}
       onPointerCancel={()=>{pointer.current=null;}} />
     <div className="scene-actions">
-      <span>드래그로 회전 · 휠로 확대</span>
-      <button type="button" onClick={()=>scene.current?.home()}>시점 초기화</button>
+      <span>{!props.framing && '드래그로 회전 · 휠로 확대'}</span>
+      <button type="button" title="드래그로 회전 · 휠로 확대" onClick={()=>scene.current?.home()}>시점 초기화</button>
     </div>
   </div>;
 }

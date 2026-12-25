@@ -1,10 +1,10 @@
 import React from 'react'
 import { data, frameAt } from './delay-model.js'
 
-const blue = '#9ac5ff', green = '#8be9cb', rust = '#ffc19f', muted = '#a8b7cb'
-const white = '#eff5ff', grid = '#46566b'
-const box = '#192536'
-const font = { fontFamily: 'system-ui, sans-serif', fontVariantNumeric: 'tabular-nums' }
+const blue = '#7fb8ff', green = '#5fdcb0', rust = '#ff9f6b', muted = '#b6b5b2'
+const white = '#f5f4f1', grid = '#555451'
+const box = '#222220'
+const font = { fontFamily: 'var(--body-font)', fontVariantNumeric: 'tabular-nums' }
 const signed = (n, digits) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(digits)}`
 const labelAngle = (n, digits = 2) => `${signed(n, digits)}°`
 const labelTorque = (n) => `${signed(n, 2)} N·m`
@@ -131,7 +131,7 @@ function LoopResponse({ data: { baseline, delayed, delay } }) {
     {[[0, 236, blue], [delay, 265, green]].map(([d, y, color]) => <g key={d}>
       <line x1={zoomX(zoomStart)} x2={zoomX(zoomEnd)} y1={y} y2={y} stroke={grid} />
       <circle cx={zoomX(brakeTimes[d])} cy={y} r="4" fill={color} />
-      <text x={zoomX(brakeTimes[d]) - 6} y={y - 5} fill={color} textAnchor="end" fontSize="12">{brakeTimes[d]} ms</text>
+      <text x={zoomX(brakeTimes[d]) + (brakeTimes[d] < (zoomStart + zoomEnd) / 2 ? 7 : -6)} y={y - 5} fill={color} textAnchor={brakeTimes[d] < (zoomStart + zoomEnd) / 2 ? 'start' : 'end'} fontSize="12">{brakeTimes[d]} ms</text>
     </g>)}
     {delayed.timeMs >= zoomStart && delayed.timeMs <= zoomEnd && <line
       x1={zoomX(delayed.timeMs)} x2={zoomX(delayed.timeMs)} y1="216" y2="273" stroke={white} strokeDasharray="2 4" />}
@@ -146,10 +146,12 @@ export default [
   {
     id: 'delay-encoder-buffer',
     title: '제어기가 읽는 과거의 각도',
-    lead: '어깨가 올라가는 도중에 시간을 멈췄습니다. 엔코더 표본이 10 ms 늦게 도착하면 제어기는 어느 시점의 각도로 지금의 토크를 정할까요?',
+    purpose: '제어기가 읽은 각도는 이미 지난 각도입니다. 언제 잰 값인지부터 맞춥니다.',
+    lead: '지연을 40 ms로 바꿔 보세요. 읽은 각도와 실제각은 얼마나 벌어지나요?',
     figure: '엔코더 캡처에서 버퍼를 거쳐 모터 토크까지',
-    reading: 'k는 현재 제어 시점, j는 도착한 최신 표본의 시점입니다. 2 ms마다 읽으므로 10 ms 지연이면 다섯 주기 전에 찍은 표본과 그 직전 표본으로 속도를 구합니다.',
-    math: String.raw`\begin{aligned}j&=k-d,\quad d=T_d/T_s\\ \dot{\hat q}_k&=(\textcolor{#8be9cb}{q_j}-\textcolor{#ffc19f}{q_{j-1}})/T_s\end{aligned}`,
+    reading: 'k는 지금, j는 도착한 표본의 번호입니다. 10 ms 지연이면 5표본 전입니다.',
+    field: '로그에는 받은 시각이 아니라 잰 시각을 남깁니다.',
+    math: String.raw`\begin{aligned}j&=k-d,\quad d=T_d/T_s\\ \dot{\hat q}_k&=(\textcolor{#5fdcb0}{q_j}-\textcolor{#ff9f6b}{q_{j-1}})/T_s\end{aligned}`,
     code: 'j = k - delay_samples\nq = encoder_rad(j)\nspeed = (q - encoder_rad(j - 1)) / dt',
     controls: [{ key: 'delay', label: '센서 지연', initial: '10', options: candidates }, sampleTime(320)],
     motion: play,
@@ -160,7 +162,7 @@ export default [
         frame, delay,
         metrics: [['센서 지연', `${delay} ms · ${frame.k - frame.j}개 표본`],
           ['실제각 − 읽은 각도', labelAngle(frame.actual - frame.measured)], ['엔코더 양자화 간격', '0.05°']],
-        note: '엔코더는 2 ms마다 각도를 0.05° 단위로 반올림합니다. 버퍼의 연속 두 표본으로 각속도를 추정하며, 0 ms 이전 표본은 초기 정지각 0°로 채웁니다.',
+        note: '제어기가 아는 각도는 늘 실제보다 뒤처집니다. 움직일 때만 차이가 납니다.',
       }
     },
     Visual: EncoderFlow,
@@ -168,9 +170,11 @@ export default [
   {
     id: 'delay-loop-response',
     title: '지연이 바꾸는 어깨 제어 응답',
-    lead: '100 ms에 목표각을 30°로 올립니다. 10 ms와 40 ms 지연에서 어깨가 목표를 얼마나 지나치고 언제 역토크가 걸리는지 비교해 보세요.',
+    purpose: '통신이 느려진 뒤 팔이 목표를 지나친다면, 첫 제동이 얼마나 늦었는지 봅니다.',
+    lead: '40 ms로 바꿔 보세요. 제동은 몇 ms 늦고, 팔은 몇 도 더 지나치나요?',
     figure: '같은 PD 제어기에서 센서 지연에 따른 각도와 토크',
-    reading: '비례항은 목표각과 도착한 각도의 차이로, 감쇠항은 그 표본에서 구한 속도로 토크를 정합니다. 모터에 실제로 들어가는 토크의 범위는 ±2 N·m입니다.',
+    reading: '지난 각도 qⱼ로 토크를 정합니다. 모터는 ±2 N·m까지만 냅니다.',
+    field: '그래서 관절 제어는 1 kHz 안팎의 실시간 루프에 따로 둡니다.',
     math: String.raw`\begin{aligned}\tau_c &= \tau_{g,0}\cos q_j+K_p(q_d-q_j)-K_d\dot{\hat q}_k\\ \tau_a &= \operatorname{clip}(\tau_c,-2,2)\end{aligned}`,
     code: 'bias = bias_at_zero * np.cos(q)\ncommand = bias + kp * (goal - q) - kd * speed\ntorque = np.clip(command, -2.0, 2.0)',
     controls: [{ key: 'delay', label: '0 ms와 비교할 지연', initial: '10', options: candidates.slice(1) }, {
@@ -190,7 +194,7 @@ export default [
         metrics: [['최대 초과각 · 0 ms / 선택', `${before.overshootDeg.toFixed(2)} / ${after.overshootDeg.toFixed(2)}°`],
           ['목표 변경 → 첫 역토크 · 0 ms / 선택', `${before.reverseAfterStepMs} / ${after.reverseAfterStepMs} ms`],
           ['Kₚ / Kd', '12 N·m/rad / 0.4 N·m·s/rad']],
-        note: '100 g 추를 단 1축 팔입니다. 확대도에서 모터 토크가 처음 음수가 된 시각을 짚어 보세요. 아래 표는 목표를 바꾼 100 ms부터 그때까지 걸린 시간을 보여 줍니다.',
+        note: '늦게 안 만큼 늦게 제동합니다. 시간은 목표를 바꾼 100 ms부터 잽니다.',
       }
     },
     Visual: LoopResponse,

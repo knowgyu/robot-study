@@ -4,8 +4,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import './six-scene.css';
 
 const up = new THREE.Vector3(0, 0, 1);
-const jointColors = [0x9ac5ff, 0x9ac5ff, 0x9ac5ff, 0xffc19f, 0xffc19f, 0xffc19f];
-const pathColors = {direct:'#ffc19f', plan:'#9ac5ff', actual:'#8be9cb'};
+const jointColors = [0x7fb8ff, 0x7fb8ff, 0x7fb8ff, 0xff9f6b, 0xff9f6b, 0xff9f6b];
+const pathColors = {direct:'#ff9f6b', plan:'#7fb8ff', actual:'#5fdcb0'};
 const axes = [
   {vector:[1,0,0],color:'#ff8983'},
   {vector:[0,1,0],color:'#84e6b6'},
@@ -42,7 +42,7 @@ function bounds({paths, armEnvelope, obstacle, cargo}) {
 
 function buildScene(host, props) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#141d2b');
+  scene.background = new THREE.Color('#141413');
   const renderer = new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
   renderer.domElement.dataset.renderer = 'three';
@@ -55,10 +55,10 @@ function buildScene(host, props) {
   orbit.maxDistance = 8;
   orbit.maxPolarAngle = Math.PI * .50;
 
-  const hemisphere = new THREE.HemisphereLight(0xe3efff, 0x4a5973, 2.2);
+  const hemisphere = new THREE.HemisphereLight(0xefeeeb, 0x595855, 2.2);
   const key = new THREE.DirectionalLight('#fff1de', 2.25);
   key.position.set(2,-3,5);
-  const fill = new THREE.DirectionalLight('#9ac5ff', 1.1);
+  const fill = new THREE.DirectionalLight('#7fb8ff', 1.1);
   fill.position.set(-2,3,2);
   scene.add(hemisphere,key,fill);
 
@@ -85,11 +85,11 @@ function buildScene(host, props) {
     return result;
   }
 
-  const shell = material('#c7daef');
-  const dark = material('#36485f');
+  const shell = material('#d8d7d4');
+  const dark = material('#474643');
   const wrist = material('#d0a88e');
   const payloadMaterial = material('#ffd17c', {metalness:.03,roughness:.68});
-  const grid = new THREE.GridHelper(4,40,0x647e9e,0x34445a);
+  const grid = new THREE.GridHelper(4,40,0x647e9e,0x43423f);
   grid.rotateX(Math.PI/2);
   grid.position.z=-.006;
   grid.material.transparent=true;
@@ -122,8 +122,8 @@ function buildScene(host, props) {
   scene.add(obstacleOutline);
 
   const payload = cuboid([0,0,0],props.cargo.halfSizeM,payloadMaterial);
-  const marker = material('#8be9cb',{emissive:'#144438'});
-  const ghost = material('#9ac5ff',{transparent:true,opacity:.45});
+  const marker = material('#5fdcb0',{emissive:'#3a3936'});
+  const ghost = material('#7fb8ff',{transparent:true,opacity:.45});
   const supports=[];
   for (const center of [props.cargo.startCenterM,props.cargo.goalCenterM]) {
     const indicator = mesh(cylinder,ghost);
@@ -296,7 +296,7 @@ function buildScene(host, props) {
       if (payload.visible) {
         payload.position.set(...frame.cargo.centerM);
         payload.quaternion.copy(quaternion(frame.cargo.quatWxyz));
-        payloadMaterial.emissive.set(frame.cargo.attached ? 0x422700 : 0x000000);
+        payloadMaterial.emissive.set(frame.cargo.attached ? 0x422700 : 0x010000);
       }
 
       pathObjects.forEach((line,i)=>{
@@ -360,7 +360,7 @@ function Projection({frame,paths,showActual,showCargo,trajectoryProgress,highlig
   return <svg className="six-projection" viewBox="0 0 640 300" role="img" aria-label="6축 로봇팔과 TCP 궤적의 등각 투영">
     {Array.from({length:21},(_,i)=>{
       const offset=(i-10)*.10;
-      return <g key={i} stroke="#34445a" strokeWidth=".8">
+      return <g key={i} stroke="#43423f" strokeWidth=".8">
         <polyline points={positions([[-.7,offset,0],[1.2,offset,0]])}/>
         <polyline points={positions([[offset,-1,0],[offset,1,0]])}/>
       </g>;
@@ -368,13 +368,13 @@ function Projection({frame,paths,showActual,showCargo,trajectoryProgress,highlig
     {showCargo && [cargo.startCenterM,cargo.goalCenterM].map(([x,y,z],i)=>
       <g key={i}>{box([x,y,z-cargo.halfSizeM[2]],[.034,.034,.002],'#55718e','#6b86a2')}</g>
     )}
-    {box(obstacle.centerM,obstacle.halfSizeM,highlight?'#ff7458':'#a26050','#ffc19f')}
+    {box(obstacle.centerM,obstacle.halfSizeM,highlight?'#ff7458':'#a26050','#ff9f6b')}
     {paths.map(({kind,points})=><polyline key={kind} points={positions(kind==='actual' && trajectoryProgress ? points.slice(0,trajectoryProgress) : points)}
       fill="none" stroke={pathColors[kind]} strokeWidth="2" strokeDasharray={kind==='actual' ? undefined : '5 4'} />)}
-    <polyline points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#22344a" strokeWidth="16" strokeLinejoin="round" strokeLinecap="round"/>
-    <polyline points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#bed5ed" strokeWidth="10" strokeLinejoin="round" strokeLinecap="round"/>
-    {points.slice(0,-1).map(([x,y],i)=><circle key={i} cx={x} cy={y} r={i<3?8:5.5} fill="#334962"
-      stroke={i<3?'#9ac5ff':'#ffc19f'} strokeWidth="2"/>)}
+    <polyline points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#33322f" strokeWidth="16" strokeLinejoin="round" strokeLinecap="round"/>
+    <polyline points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#d3d2cf" strokeWidth="10" strokeLinejoin="round" strokeLinecap="round"/>
+    {points.slice(0,-1).map(([x,y],i)=><circle key={i} cx={x} cy={y} r={i<3?8:5.5} fill="#474643"
+      stroke={i<3?'#7fb8ff':'#ff9f6b'} strokeWidth="2"/>)}
     {[-1,1].map(sign=>{
       const opening=showActual ? frame.gripperOpeningM : frame.desiredGripperOpeningM;
       const y=sign*(opening/2+props.gripper.fingerRadiusM);
@@ -382,11 +382,11 @@ function Projection({frame,paths,showActual,showCargo,trajectoryProgress,highlig
         new THREE.Vector3(x,y,0).applyQuaternion(quaternion(pose.quatWxyz))
           .add(new THREE.Vector3(...pose.positionM)).toArray()
       );
-      return <polyline key={sign} points={positions(tips)} fill="none" stroke="#b2c6dc" strokeWidth="3" />;
+      return <polyline key={sign} points={positions(tips)} fill="none" stroke="#c4c3c0" strokeWidth="3" />;
     })}
     {showCargo && frame.cargo && box(frame.cargo.centerM,cargo.halfSizeM,'#e5a340','#ffd17c',frame.cargo.quatWxyz)}
-    {showActual && frame.actual && <circle cx={project(frame.desired.positionM)[0]} cy={project(frame.desired.positionM)[1]} r="4" fill="#9ac5ff" />}
-    <circle cx={tcp[0]} cy={tcp[1]} r="4" fill="#8be9cb" />
+    {showActual && frame.actual && <circle cx={project(frame.desired.positionM)[0]} cy={project(frame.desired.positionM)[1]} r="4" fill="#7fb8ff" />}
+    <circle cx={tcp[0]} cy={tcp[1]} r="4" fill="#5fdcb0" />
     {axes.map(({vector,color})=>{
       const [x,y]=project(triadEnd(pose,vector));
       const [rx,ry]=reference ? project(triadEnd({positionM:pose.positionM,quatWxyz:reference},vector)) : tcp;

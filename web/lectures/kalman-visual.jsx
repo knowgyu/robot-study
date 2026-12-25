@@ -1,8 +1,8 @@
 import React from 'react';
 import { gaussianDensity } from './sensors-model.js';
 
-export const kalmanInk = { prior: '#9ac5ff', measure: '#ffc19f', posterior: '#8be9cb' };
-const axisInk = '#a8b7cb';
+export const kalmanInk = { prior: '#7fb8ff', measure: '#ff9f6b', posterior: '#5fdcb0' };
+const axisInk = '#b6b5b2';
 const x = (angle) => 174 + (angle + 8) * 38;
 const y = (density) => 194 - density * 180;
 const fadeIn = (phase, start) => Math.min(1, Math.max(0, (phase - start) / 0.34));
@@ -24,7 +24,7 @@ function Density({ mean, variance, color, dash, opacity = 1, filled = false }) {
 
 function Marker({ angle, type, color, opacity = 1 }) {
   return (
-    <g transform={`translate(${x(angle)} 194)`} fill="#141d2b" stroke={color}
+    <g transform={`translate(${x(angle)} 194)`} fill="#141413" stroke={color}
       strokeWidth="2" opacity={opacity}>
       {type === 'prior' && <circle r="4.5" />}
       {type === 'measure' && <rect x="-4" y="-4" width="8" height="8" />}

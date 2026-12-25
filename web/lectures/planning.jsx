@@ -1,7 +1,9 @@
 import React from 'react';
-import {elbowRange, shoulderRange} from '../kinematics.js';
-import {checkRoute, clearance, directRoute, obstacle, planGrid, routePosition, viaRoute} from './path-model.js';
-import {CollisionArm, palette, Plane, PlaneLegend} from './path-visual.jsx';
+import {elbowRange, shoulderHeight, shoulderRange} from '../kinematics.js';
+import {armPoints, checkRoute, clearance, directRoute, linkRadius, obstacle, planGrid, routePosition, viaRoute} from './path-model.js';
+import {arm, ball, ink, path, rod} from '../overlay3d.js';
+import {Split, Stage3D} from '../stage3d.jsx';
+import {palette} from './path-visual.jsx';
 
 const progress = {key: 'progress', label: '경로 진행률', initial: 50, min: 0, max: 100, step: 1, unit: '%'};
 const motion = {key: 'progress', from: 0, to: 100, seconds: 8};
@@ -32,7 +34,7 @@ function collisionCells() {
     }
   }
   return [
-    {color: '#223d45', path: positive.join('')},
+    {color: '#393835', path: positive.join('')},
     {color: '#82544c', path: close.join('')},
     {color: '#ae625a', path: overlapping.join('')},
   ];
@@ -43,7 +45,7 @@ const shoulderTicks = [-120, -60, 0, 60, 120];
 const elbowTicks = [-150, -90, -30, 0, 30, 90, 150];
 
 function ConfigurationSpace({angles, routes, visited, label}) {
-  return <svg viewBox="0 0 670 380" role="img" aria-label={label} style={{width: '100%', height: '100%'}}>
+  return <svg viewBox="8 6 452 404" role="img" aria-label={label} style={{width: '100%', height: '100%'}}>
     <g>{cells.map(cell => <path key={cell.color} d={cell.path} fill={cell.color}/>)}</g>
     <g fill={palette.muted} fontSize="13.5">
       {shoulderTicks.map(q => <g key={q}>
@@ -65,31 +67,42 @@ function ConfigurationSpace({angles, routes, visited, label}) {
         fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dash}/>)}
     <g fontSize="13.5" fill={palette.white} textAnchor="middle">
       {directRoute.map(([q1, q2], index) => <g key={q1}>
-        <circle cx={convertX(q1)} cy={convertY(q2)} r="4.5" fill="#141d2b" stroke={palette.white} strokeWidth="1.8"/>
+        <circle cx={convertX(q1)} cy={convertY(q2)} r="4.5" fill="#141413" stroke={palette.white} strokeWidth="1.8"/>
         <text x={convertX(q1)} y={convertY(q2) + 24}>{index === 0 ? '출발' : '목표'}</text>
       </g>)}
     </g>
     {angles && <circle cx={convertX(angles[0])} cy={convertY(angles[1])} r="6"
       fill={clearance(angles).margin <= 0 ? palette.hot : palette.green} stroke={palette.white} strokeWidth="1.4"/>}
-    <PlaneLegend x={474} y={80} title="관절 공간" entries={[
-      {label: '충돌 자세 (여유 ≤ 0)', color: '#ae625a'},
-      {label: '여유 0–30 mm', color: '#365c60'},
-      ...(visited ? [{label: 'A* 방문 자세', color: palette.blue, dot: true}] : []),
-      ...routes,
-      {label: '현재 자세', color: palette.white, dot: true},
-    ]}/>
+    <g fontSize="14" fill={palette.muted}>{[['충돌 자세', '#ae625a', 'box'], ['여유 30 mm 이내', '#555451', 'box'], ...routes.map(r => [r.label, r.color, r.dash]), ...(visited ? [['방문한 자세', palette.blue, 'dot']] : [])]
+      .map(([name, color, mark], i) => <g key={name} transform={`translate(${72 + i % 3 * 132} ${382 + Math.floor(i / 3) * 22})`}>
+        {mark === 'box' ? <rect y="-11" width="16" height="12" fill={color}/> : mark === 'dot' ? <circle cx="8" cy="-5" r="4" fill={color}/>
+          : <path d="M0 -5H18" stroke={color} strokeWidth="3" strokeDasharray={mark}/>}
+        <text x="24">{name}</text></g>)}</g>
   </svg>;
 }
 
+const armView = {target: [.14, 0, .47], from: [.5, -2, .5], width: 1.2, height: 1.12};
+const up = ([x, z]) => [x, 0, z + shoulderHeight];
+const [ox, oz] = obstacle.center;
+// The model is planar: capsules of the collision radius and a round bar running straight into the page.
+function planarArm(angles, options) {
+  return arm(armPoints(angles).map(up), {radii: [linkRadius], axes: [[0, 1, 0], [0, 1, 0]], ...options});
+}
+function PostureStage({angles, route, caption}) {
+  const result = angles && clearance(angles);
+  const tint = !result ? palette.green : result.margin <= 0 ? palette.hot : palette.green;
+  const items = [rod([0, 0, 0], [0, 0, .035], .1, ink.dark), rod([0, 0, .035], [0, 0, shoulderHeight - .02], .045, ink.shell),
+    rod([ox, -.16, oz + shoulderHeight], [ox, .16, oz + shoulderHeight], obstacle.radius, '#cf8264', {opacity: .8}),
+    ...(route ? path(Array.from({length: 81}, (_, i) => up(armPoints(routePosition(route, i / 80))[2])), palette.rust, {r: .0025, opacity: .75}) : []),
+    ...(angles ? planarArm(angles, result.margin <= 0 ? {color: '#e3807a'} : {}) : []),
+    ...(result ? [ball([...up(result.closest)].with(1, -.17), .011, tint, {flat: true, top: true}), ball([ox, -.17, oz + shoulderHeight], .009, palette.rust, {flat: true, top: true}),
+      ...path([[ox, -.17, oz + shoulderHeight], [...up(result.closest)].with(1, -.17)], tint, {r: .004, top: true})] : [])];
+  return <Stage3D items={items} view={armView} caption={caption} label="장애물 옆을 지나는 팔의 현재 자세"
+    labels={[{at: [ox, -.16, oz + shoulderHeight + obstacle.radius], text: '장애물', color: palette.rust, dy: -1.4, anchor: 'middle', dx: 0},
+      result && {at: [...up(result.closest)].with(1, -.17), text: result.margin <= 0 ? '충돌' : `여유 ${(result.margin * 1000).toFixed(0)} mm`, color: tint, dx: -7, dy: .7}]}/>;
+}
 function ObstacleView({data}) {
-  return <Plane label="원형 장애물과 가장 가까운 링크 중심선 지점">
-    <CollisionArm angles={data.angles} result={data.result}/>
-    <PlaneLegend title="링크와 장애물" entries={[
-      {label: '링크 (반지름 30 mm)', color: palette.blue, dash: '5 3'},
-      {label: `장애물 (반지름 ${obstacle.radius * 1000} mm)`, color: palette.rust, dot: true},
-      {label: '가장 가까운 중심선 지점', color: data.result.margin <= 0 ? palette.hot : palette.green, dot: true},
-    ]}/>
-  </Plane>;
+  return <PostureStage angles={data.angles} caption="초록·분홍 선 · 장애물 중심에서 가장 가까운 링크 중심선까지"/>;
 }
 
 const routeInfo = {
@@ -101,8 +114,9 @@ const routeChecks = Object.fromEntries(Object.entries(routeInfo).map(([name, inf
 
 function RouteView({values, data}) {
   const alternate = values.route === 'direct' ? 'via' : 'direct';
-  return <ConfigurationSpace angles={data.angles} routes={[routeInfo[alternate], routeInfo[values.route]]}
-    label="관절 공간의 충돌 자세와 직접 및 경유 보간 경로"/>;
+  return <Split ratio="1fr 1.05fr"><PostureStage angles={data.angles} route={routeInfo[values.route].route} caption="가는 선 · 이 경로에서 팔 끝이 지나는 길"/>
+    <ConfigurationSpace angles={data.angles} routes={[routeInfo[alternate], routeInfo[values.route]]}
+      label="관절 공간의 충돌 자세와 직접 및 경유 보간 경로"/></Split>;
 }
 
 const gridPitches = ['5', '30', '60'];
@@ -112,17 +126,20 @@ const gridPlans = Object.fromEntries(gridPitches.map(pitch => {
 }));
 
 function GridView({data}) {
-  return <ConfigurationSpace angles={data.angles} visited={data.plan.visited}
+  return <Split ratio="1fr 1.05fr"><PostureStage angles={data.angles} route={data.plan.route.length ? data.plan.route : null} caption="가는 선 · 찾은 경로에서 팔 끝이 지나는 길"/>
+    <ConfigurationSpace angles={data.angles} visited={data.plan.visited}
     routes={[routeInfo.direct, {route: data.plan.route, color: palette.green, label: 'A* 경로'}]}
-    label="관절 격자에서 탐색한 자세와 A* 경로"/>;
+    label="관절 격자에서 탐색한 자세와 A* 경로"/></Split>;
 }
 
 export default [
   {
     id: 'link-obstacle-clearance', title: '어느 링크가 장애물과 닿을까',
-    lead: '어깨 기준 (0.44, 0) m에 원형 장애물을 놓았습니다. 팔꿈치를 편 채 어깨를 돌리면서 가장 가까운 링크와 여유 거리의 부호를 보세요.',
+    purpose: '손끝이 비켜 가도 위팔이나 아래팔이 부딪힐 수 있습니다. 링크마다 간격을 잽니다.',
+    lead: '재생해 보세요. 장애물에 먼저 닿는 링크는 어느 쪽인가요?',
     figure: '2R 팔의 캡슐과 원형 장애물',
-    reading: "aᵢ, bᵢ는 링크 중심선의 두 끝점이고 c는 장애물 중심입니다. 가장 가까운 중심선 점은 u를 0과 1 사이로 제한해 찾습니다.",
+    reading: 'a, b는 링크의 양 끝, c는 장애물 중심입니다. 가장 가까운 거리에서 두 반지름을 뺍니다.',
+    field: 'MoveIt은 FCL로 이 검사를 합니다. 케이블과 공구도 모델에 넣으세요.',
     math: String.raw`\begin{aligned}
       d_i&=\min_{0\le u\le 1}\|c-[a_i+u(b_i-a_i)]\|\\
       m&=\min_i(d_i-r_{\rm link}-r_{\rm obs})
@@ -141,17 +158,19 @@ export default [
           ['부호 있는 여유', millimeters(result.margin)],
         ],
         note: result.margin <= 0
-          ? '여유가 0이면 접촉이고, 음수이면 캡슐과 원이 겹칩니다. 원 중심과 링크 중심선의 거리가 두 반지름의 합보다 작은지 보세요.'
-          : '표시한 점은 원 중심에서 가장 가까운 링크 중심선 위의 점입니다. 두 반지름을 뺀 값이 양수이면 형상 사이에 틈이 있습니다.',
+          ? '여유가 0 이하면 닿았거나 파고든 자세입니다.'
+          : '두 반지름을 뺀 값이 양수라 아직 틈이 있습니다.',
       };
     },
     Visual: ObstacleView,
   },
   {
     id: 'configuration-space-obstacle', title: '충돌하는 자세를 관절 공간에 그리기',
-    lead: '그림의 점 하나는 어깨각과 팔꿈치각 한 쌍입니다. 양 끝을 이은 선과 팔꿈치를 접고 돌아가는 우회선을 비교하세요.',
+    purpose: '부딪히는 관절각을 지도로 그리면, 돌아갈 길이 있는지 한눈에 보입니다.',
+    lead: '경로를 바꿔 재생해 보세요. 왼쪽 팔은 붉은 영역에서 어떤 모습인가요?',
     figure: '관절 공간의 충돌 영역과 두 후보 경로',
-    reading: "m(q)는 자세 q에서 가장 좁은 간격입니다. m이 0 이하인 자세를 모으면 관절 공간에서 피해야 할 영역이 됩니다.",
+    reading: 'm(q)는 자세 q의 가장 좁은 간격입니다. 0 이하면 충돌입니다.',
+    field: '6축은 6차원이라 그릴 수 없습니다. 그래서 표본을 뽑아 길을 찾습니다.',
     math: String.raw`\begin{aligned}
       \mathcal{C}_{\rm obs}&=\{q\mid m(q)\le 0\}\\
       m_{\rm sample}&=\min_k m(q_k)
@@ -172,16 +191,18 @@ export default [
           ['현재 자세의 여유', millimeters(clearance(angles).margin)],
           ['전 경로 표본의 최소 여유', millimeters(sample.minimum)],
         ],
-        note: `관절 공간 거리 기준 최대 0.25° 간격으로 ${sample.count.toLocaleString('ko-KR')}개 자세를 검사했습니다. ${sample.clear ? '우회 경로의 표본은 모두 양수입니다.' : '출발과 목표는 양수지만 중간에 충돌하는 자세를 지납니다.'}`,
+        note: `${sample.clear ? '팔꿈치를 접고 돌아가면 부딪히지 않습니다.' : '출발과 목표는 안전하지만 중간에 부딪힙니다.'} 0.25° 간격으로 ${sample.count.toLocaleString('ko-KR')}개 자세를 검사했습니다.`,
       };
     },
     Visual: RouteView,
   },
   {
     id: 'grid-path-search', title: '격자에서 우회 경로 찾기',
-    lead: 'A*가 충돌 없는 이웃을 따라 목표를 찾습니다. 격자 간격을 바꾸고 방문한 자세 수와 경로가 장애물 경계에 얼마나 가까운지 비교하세요.',
+    purpose: '길을 자동으로 찾을 때, 격자가 촘촘하면 오래 걸리고 성기면 길을 놓칩니다.',
+    lead: '격자를 5°, 30°, 60°로 바꿔 보세요. 방문 수와 여유는 어떻게 달라지나요?',
     figure: '관절 격자 탐색과 선택된 우회 경로',
-    reading: "g는 출발점부터 쓴 관절 공간 거리입니다. A*는 여기에 목표까지의 직선거리를 더해 다음 탐색 순서를 정합니다.",
+    reading: 'g는 지나온 거리입니다. 목표까지 남은 직선거리를 더해 가까운 쪽부터 살핍니다.',
+    field: '6축에서는 OMPL의 RRT-Connect 같은 표본 기반 방법을 씁니다.',
     math: String.raw`\begin{aligned}
       f(q)&=g(q)+\|q-q_{\rm goal}\|_2\\
       (q_i,q_j)\text{ 허용}&\iff\min_k m(q_k)>0
@@ -202,7 +223,7 @@ export default [
           ['경로의 연결 구간', plan.route.length ? `${plan.route.length - 1}개` : '경로 없음'],
           ['재검사 표본의 최소 여유', plan.validation ? millimeters(plan.validation.minimum) : '—'],
         ],
-        note: `연결은 최대 ${plan.edgeStep}° 간격으로 검사하고, 찾은 경로는 0.25° 간격으로 다시 검사합니다. 자세 표본 사이의 충돌은 놓칠 수 있습니다.`,
+        note: `성긴 격자의 길은 장애물에 바짝 붙기도 합니다. 찾은 길은 0.25° 간격으로 다시 검사했습니다.`,
       };
     },
     Visual: GridView,

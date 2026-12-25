@@ -3,7 +3,8 @@ export default [
     key: 'sensors',
     reviewId: 'encoder-backlash',
     title: '같은 엔코더 각도에서 출력축 비교하기',
-    objective: '접근 방향을 바꿔 감속기의 유격과 엔코더 영점 오차를 구분합니다.',
+    purpose: '왕복한 뒤 위치가 어긋날 때, 엔코더 영점과 기계 유격 중 무엇을 볼지 정합니다.',
+    objective: '접근 방향을 바꿔 두 원인을 가릅니다.',
     equipment: '탁상용 감속기, 모터 엔코더, 출력축 직결 엔코더, 영점 지그',
     steps: [
       '모터 엔코더 각도를 감속비로 나눠 출력축 기준으로 표시합니다.',
@@ -48,7 +49,8 @@ export default [
     key: 'pose',
     reviewId: 'rotation-composition',
     title: '공구 화살표로 회전축 확인하기',
-    objective: '공구 축을 베이스 좌표로 읽어 두 번째 회전의 기준을 확인합니다.',
+    purpose: '입력한 회전이 어느 축에 걸렸는지, 공구가 실제로 향한 방향으로 확인합니다.',
+    objective: '공구 축을 베이스 좌표로 읽어 두 번째 회전의 기준을 찾습니다.',
     equipment: '탁상용 2축 손목, 공구 표식 두 점, 베이스 교정판, 스테레오 카메라',
     steps: [
       '카메라를 베이스 교정판에 맞추고 공구 +x축에 순서를 정한 표식 두 점을 붙입니다.',
@@ -92,7 +94,8 @@ export default [
     key: 'trajectory',
     reviewId: 'quintic-time-scaling',
     title: '어깨 이동 시간을 정하기',
-    objective: '정지 상태 사이를 잇는 5차 궤적에서 속도와 가속도 한계를 함께 적용합니다.',
+    purpose: '모터의 속도와 가속도 사양을 지키는 가장 짧은 이동 시간을 정합니다.',
+    objective: '정지에서 정지까지 가는 5차 궤적에 두 한계를 함께 적용합니다.',
     equipment: '탁상용 회전축, 5차 궤적 생성기, 독립 출력축 엔코더, 데이터 수집기',
     steps: [
       '어깨를 0°에서 60°로 움직이고 양 끝의 속도와 가속도를 0으로 둡니다.',
@@ -136,7 +139,8 @@ export default [
     key: 'planning',
     reviewId: 'link-obstacle-clearance',
     title: '표본 사이의 충돌 찾기',
-    objective: '충돌 검사 간격을 바꿔 같은 경로의 통과 판정이 바뀌는지 확인합니다.',
+    purpose: '충돌 검사를 통과한 경로라도, 검사한 시점 사이에 놓친 충돌이 있는지 봅니다.',
+    objective: '검사 간격을 바꿔 같은 경로의 판정이 뒤집히는지 확인합니다.',
     equipment: '1:2 수동 2R 평면 모형, 각도 눈금, 눈금자, 종이',
     steps: [
       '팔꿈치를 0°로 펴고 어깨각을 −30°에서 +30°까지 직선 보간합니다.',
